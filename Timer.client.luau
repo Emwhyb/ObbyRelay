@@ -12,9 +12,18 @@ while gui.Parent do
     local message = player:GetAttribute("Message") or "Loading course"
     local start, best = player:GetAttribute("Started"), player:GetAttribute("Best")
     local clock = ""
-    if start and not string.find(message, "Finish") then
+    if start and not player:GetAttribute("RelayFinished") then
         clock = string.format("   %.2fs", math.max(0, workspace:GetServerTimeNow() - start))
     end
-    panel.Text = message .. clock .. "\n" .. (best and string.format("Best   %.2fs", best) or "SKYLINE   /   OBBY RELAY")
+    local detail = best and string.format("Best %.2fs", best) or "SKYLINE   /   OBBY RELAY"
+    local delta = player:GetAttribute("RelayDelta")
+    if delta then
+        local pace = "Even"
+        if math.abs(delta) >= 0.005 then
+            pace = string.format("%.2fs %s", math.abs(delta), delta < 0 and "ahead" or "behind")
+        end
+        detail ..= "  |  " .. pace
+    end
+    panel.Text = message .. clock .. "\n" .. detail
     task.wait(0.05)
 end

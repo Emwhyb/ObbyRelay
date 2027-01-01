@@ -47,6 +47,8 @@ local function update(player, run, message)
     player:SetAttribute("Best", run.best)
     player:SetAttribute("Message", message)
     player:SetAttribute("Started", run.start)
+    player:SetAttribute("RelayFinished", run.time ~= nil)
+    player:SetAttribute("RelayDelta", run.delta)
 end
 
 for i, x in ipairs(route) do

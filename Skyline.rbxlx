@@ -6,7 +6,7 @@ Relay.__index = Relay
 
 function Relay.new(count)
     assert(type(count) == "number" and count &gt;= 2 and count % 1 == 0, "Need at least two gates")
-    return setmetatable({count = count, gate = 0, wins = 0}, Relay)
+    return setmetatable({count = count, gate = 0, wins = 0, splits = {}}, Relay)
 end
 
 function Relay:touch(index, now)
@@ -17,11 +17,19 @@ function Relay:touch(index, now)
     self.gate = index
     if index == 1 then
         self.start = now
+        self.splits[1] = 0
         return "start"
     end
+    local elapsed = now - self.start
+    self.splits[index] = elapsed
+    -- Compare with the same gate on the fastest completed run.
+    self.delta = self.bestSplits and elapsed - self.bestSplits[index]
     if index == self.count then
-        self.time = now - self.start
-        self.best = math.min(self.best or math.huge, self.time)
+        self.time = elapsed
+        if not self.best or elapsed &lt; self.best then
+            self.best = elapsed
+            self.bestSplits = table.clone(self.splits)
+        end
         self.wins += 1
         return "finish"
     end
@@ -29,6 +37,7 @@ function Relay:touch(index, now)
 end
 
 function Relay:reset()
+    self.splits, self.delta = {}, nil
     self.gate, self.start, self.time, self.last = 0, nil, nil, nil
 end
 
@@ -83,6 +92,8 @@ local function update(player, run, message)
     player:SetAttribute("Best", run.best)
     player:SetAttribute("Message", message)
     player:SetAttribute("Started", run.start)
+    player:SetAttribute("RelayFinished", run.time ~= nil)
+    player:SetAttribute("RelayDelta", run.delta)
 end
 
 for i, x in ipairs(route) do
@@ -158,10 +169,19 @@ while gui.Parent do
     local message = player:GetAttribute("Message") or "Loading course"
     local start, best = player:GetAttribute("Started"), player:GetAttribute("Best")
     local clock = ""
-    if start and not string.find(message, "Finish") then
+    if start and not player:GetAttribute("RelayFinished") then
         clock = string.format("   %.2fs", math.max(0, workspace:GetServerTimeNow() - start))
     end
-    panel.Text = message .. clock .. "\n" .. (best and string.format("Best   %.2fs", best) or "SKYLINE   /   OBBY RELAY")
+    local detail = best and string.format("Best %.2fs", best) or "SKYLINE   /   OBBY RELAY"
+    local delta = player:GetAttribute("RelayDelta")
+    if delta then
+        local pace = "Even"
+        if math.abs(delta) &gt;= 0.005 then
+            pace = string.format("%.2fs %s", math.abs(delta), delta &lt; 0 and "ahead" or "behind")
+        end
+        detail ..= "  |  " .. pace
+    end
+    panel.Text = message .. clock .. "\n" .. detail
     task.wait(0.05)
 end
 </ProtectedString></Properties></Item>
