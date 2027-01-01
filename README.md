@@ -25,7 +25,7 @@ Build a timed Roblox obstacle course in Luau. The **Skyline** place includes thr
 
 Download [CourseStudio.html](https://github.com/Emwhyb/ObbyRelay/raw/refs/heads/main/CourseStudio.html) and open it in a browser. It runs offline. Pick a preset, select a numbered pad, change its height or side offset, then switch to Elevation to check the climb. Use **Save draft** to keep an editable JSON copy.
 
-**Export Courses.luau** generates one course with cloud saving off. Back up your existing Courses module before replacing it. See the [editor guide](GUIDE.md#course-studio) for a walkthrough.
+Use **Add course** for a preset or **Append draft** to combine saved layouts, up to three routes. **Make first** picks the starting course. Select a warning to focus the field that needs fixing. **Fit gate** can move a misplaced gate to the nearest position allowed by both neighbors. Choose **Download Studio place** to open the entire layout in Studio as a new local file. **Export Courses.luau** writes the full course list in order with cloud saving off. Back up your existing Courses module before replacing it. See the [editor guide](GUIDE.md#course-studio) for a walkthrough.
 
 ## Use just the checkpoint module
 
@@ -54,7 +54,7 @@ npm run build
 npm test
 ```
 
-The build regenerates the Studio place and course map. Tests check that these match the source, compile the game scripts and exercise timing, course validation, simulated multiplayer events and storage failures. With the standalone Luau CLI you can also run `luau Tests.luau` and `luau Suite.luau`.
+The build regenerates the Studio place, the offline place template inside CourseStudio.html and the course map. Tests check that these match the source, compile the game scripts and exercise timing, course validation, simulated multiplayer events and storage failures. With the standalone Luau CLI you can also run `luau Tests.luau` and `luau Suite.luau`.
 
 ## Contributing
 

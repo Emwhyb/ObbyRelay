@@ -3,6 +3,7 @@
 -- Keep the first point at {0,0}. Change id when a layout changes.
 return {
     saveRecords = false,
+    racersPassThrough = true,
     finishSeconds = 5,
     courses = {
         {

@@ -7,6 +7,8 @@ end
 
 function Layout.validate(config)
     assert(type(config.saveRecords) == "boolean", "saveRecords must be boolean")
+    assert(config.racersPassThrough == nil or type(config.racersPassThrough) == "boolean",
+        "racersPassThrough must be boolean when present")
     assert(within(config.finishSeconds, 2, 30), "finishSeconds must be 2 to 30")
     assert(#config.courses >= 1 and #config.courses <= 3, "Choose one to three courses")
     local ids = {}

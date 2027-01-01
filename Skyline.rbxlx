@@ -48,6 +48,7 @@ return Relay
 -- Keep the first point at {0,0}. Change id when a layout changes.
 return {
     saveRecords = false,
+    racersPassThrough = true,
     finishSeconds = 5,
     courses = {
         {
@@ -78,6 +79,8 @@ end
 
 function Layout.validate(config)
     assert(type(config.saveRecords) == "boolean", "saveRecords must be boolean")
+    assert(config.racersPassThrough == nil or type(config.racersPassThrough) == "boolean",
+        "racersPassThrough must be boolean when present")
     assert(within(config.finishSeconds, 2, 30), "finishSeconds must be 2 to 30")
     assert(#config.courses &gt;= 1 and #config.courses &lt;= 3, "Choose one to three courses")
     local ids = {}
@@ -215,8 +218,9 @@ function Storage:top(limit)
         local page = self.ordered:GetSortedAsync(true, limit):GetCurrentPage()
         local rows = {}
         for _, entry in ipairs(page) do
-            local id = tonumber(entry.key)
-            if id and entry.value &gt; 0 then
+            local id = type(entry) == "table" and tonumber(entry.key)
+            if id and id &gt; 0 and id % 1 == 0 and type(entry.value) == "number"
+                and entry.value &gt; 0 and entry.value % 1 == 0 then
                 table.insert(rows, {id = id, time = entry.value / 1000})
             end
         end
@@ -374,6 +378,42 @@ function World.build(config, layout, touched)
     return lanes
 end
 
+-- Check the actual generated instances in Studio, not just the input data.
+local function matches(v, x, y, z)
+    return math.abs(v.X-x) &lt; 0.01 and math.abs(v.Y-y) &lt; 0.01 and math.abs(v.Z-z) &lt; 0.01
+end
+
+function World.check(config, layout, lanes)
+    local count = 0
+    for lane, course in ipairs(config.courses) do
+        local gates = lanes[lane]
+        local spawn = gates and gates[0]
+        assert(spawn and spawn.ClassName == "SpawnLocation" and spawn.Enabled and
+            spawn.Neutral and spawn.Anchored and spawn.CanCollide, course.id .. ": unusable lobby spawn")
+        local folder = spawn.Parent
+        assert(folder and folder.Name == course.id and folder.Parent and
+            folder.Parent.Name == "ObbyRelay" and folder.Parent.Parent == workspace,
+            course.id .. ": detached course")
+        local sx, sy, sz = layout.position(course, lane, 1)
+        assert(matches(spawn.Size, 18, 1, 16) and
+            matches(spawn.Position, sx, sy, sz + course.depth/2 + 11),
+            course.id .. ": incorrect lobby size or position")
+        for i = 1, #course.route do
+            local pad = gates[i]
+            local label = course.id .. " gate " .. i
+            assert(pad and pad.Parent == spawn.Parent and pad.Anchored and
+                pad.CanTouch and pad.CanCollide, label .. ": missing or inactive pad")
+            assert(pad:GetAttribute("GateIndex") == i and pad:GetAttribute("CourseId") == course.id,
+                label .. ": incorrect checkpoint identity")
+            local x, y, z = layout.position(course, lane, i)
+            assert(matches(pad.Size, course.width, 1, course.depth), label .. ": unexpected size")
+            assert(matches(pad.Position, x, y, z), label .. ": unexpected position")
+            count += 1
+        end
+    end
+    return count
+end
+
 return World
 </ProtectedString></Properties></Item>
 <Item class="Script" referent="RBXSkyline"><Properties><string name="Name">Skyline</string><ProtectedString name="Source">local Players = game:GetService("Players")
@@ -428,15 +468,22 @@ local function localBoard(lane)
 end
 
 local function globalBoard(lane, store)
+    -- Keep only this lane's last completed snapshot. Never overwrite
+    -- it with an outage message, even after repeated failed refreshes.
+    local last
     while not closing do
         local ok, rows = store:top(5)
+        if closing then return end
         if ok then
             for _, row in ipairs(rows) do
                 local found, name = pcall(function() return Players:GetNameFromUserIdAsync(row.id) end)
+                if closing then return end
                 row.name = found and name or "Racer"
             end
+            last = formatBoard(rows)
         end
-        network:SetAttribute("Global" .. lane, ok and formatBoard(rows) or "Temporarily unavailable")
+        local display = ok and last or (last and "Last known results\n" .. last) or "Temporarily unavailable"
+        network:SetAttribute("Global" .. lane, display)
         task.wait(90)
     end
 end
@@ -458,48 +505,131 @@ local function sync(player, session)
     player:SetAttribute("Message", run.time and "Finish" or run.start and "Racing" or "Jump to START")
 end
 
-local function load(player, session)
-    local lane, run = session.lane, session:current()
-    local store = stores[lane]
-    if run.loaded or not store or player.UserId &lt;= 0 then return end
-    run.loaded = true
-    run.status = "Loading"
+-- Index retries are separate from record saves. A slow retry must never
+-- report on, or replace, a newer record. The ordered store also keeps min.
+local function repair(player, session, lane)
+    local run = session.runs[lane]
+    local pending = run.pendingIndex
+    if not pending or pending.busy or closing then return end
+    pending.busy = true
+    saving += 1
     task.spawn(function()
-        local ok, saved = store:read(player.UserId, run.count)
-        if sessions[player] ~= session then return end
-        if ok and saved then Records.apply(run, saved) end
-        if run.status == "Loading" then run.status = ok and "Online" or "Load failed" end
-        localBoard(lane)
-        sync(player, session)
-        -- Repair an interrupted leaderboard write when the record is loaded again.
-        if ok and saved then store:index(player.UserId, saved) end
+        local ok, indexed = pcall(function()
+            return stores[lane]:index(player.UserId, pending.record)
+        end)
+        saving -= 1
+        if sessions[player] ~= session or run.pendingIndex ~= pending then return end
+        pending.busy = false
+        if ok and indexed then
+            run.pendingIndex = nil
+            run.status = pending.success
+        else
+            run.status = "Board delayed"
+        end
+        if session.lane == lane then sync(player, session) end
     end)
 end
 
-local function save(player, session)
+-- An account may reconnect to this server while a prior write is in flight.
+-- Only the confirmed record crosses sessions. Wins, revisions, save tickets
+-- and current race state always belong to the new Player.
+local function confirmedAfterLeave(id, lane, saved, indexed)
+    for player, session in pairs(sessions) do
+        if player.UserId == id then
+            local run = session.runs[lane]
+            if not Records.valid(saved, run.count) then return end
+            -- nil means unvisited. A failed read (false) is complete,
+            -- so display the confirmed result while keeping read retry enabled.
+            if run.loaded == nil or run.reading then
+                if not run.confirmed or saved.time &lt; run.confirmed.time then
+                    run.confirmed = saved
+                end
+            elseif Records.apply(run, saved) then
+                if indexed and run.pendingIndex then
+                    -- A repair for the slower snapshot can still be in flight.
+                    run.pendingIndex = nil
+                    run.status = "Online"
+                elseif not indexed and run.loaded and not run.retryBest and run.status ~= "Saving" then
+                    run.pendingIndex = {record = saved, success = "Online"}
+                    repair(player, session, lane)
+                end
+                localBoard(lane)
+                if session.lane == lane then sync(player, session) end
+            end
+            return
+        end
+    end
+end
+
+local function load(player, session)
     local lane, run = session.lane, session:current()
+    local store = stores[lane]
+    if run.loaded or run.reading or run.status == "Saving" or not store or player.UserId &lt;= 0 then return end
+    -- The HUD status belongs to the outstanding write if there is one.
+    -- Track read progress independently so a failed read stays retryable.
+    run.reading = true
+    if not run.retryBest then run.status = "Loading" end
+    task.spawn(function()
+        local ok, saved = store:read(player.UserId, run.count)
+        if sessions[player] ~= session then return end
+        run.reading = false
+        run.loaded = run.loaded or ok
+        if run.confirmed then
+            saved = Records.merge(saved, run.confirmed, run.count)
+            run.confirmed = nil
+        end
+        if saved then Records.apply(run, saved) end
+        -- A faster or equal durable result supersedes the failed write.
+        if run.retryBest and ok and saved and saved.time &lt;= run.best then
+            run.retryBest = false
+            run.status = "Loading"
+        end
+        if run.status == "Loading" then
+            run.status = ok and "Online" or "Load failed"
+            if ok and saved then
+                run.pendingIndex = {record = saved, success = "Online"}
+                repair(player, session, lane)
+            end
+        end
+        localBoard(lane)
+        if session.lane == lane then sync(player, session) end
+    end)
+end
+
+local function save(player, session, lane)
+    local run = session.runs[lane]
     local store = stores[lane]
     if not store or player.UserId &lt;= 0 then return end
     local record = Records.snapshot(run)
     local id = player.UserId
     run.ticket = (run.ticket or 0) + 1
     local ticket = run.ticket
+    run.pendingIndex = nil
     run.status = "Saving"
+    run.retryBest = false
     saving += 1
     task.spawn(function()
         local ok, saved, indexed = pcall(function() return store:save(id, run.count, record) end)
         saving -= 1
-        if sessions[player] ~= session then return end
+        if sessions[player] ~= session then
+            if ok and saved then confirmedAfterLeave(id, lane, saved, indexed) end
+            return
+        end
         if ok and saved then Records.apply(run, saved) end
         if run.ticket == ticket then
             if not ok or not saved then
                 run.status = "Save failed"
+                run.retryBest = true
             else
+                -- UpdateAsync returned the merged record, so no initial
+                -- read is needed even if an earlier request timed out.
+                run.loaded = true
                 run.status = indexed and "Saved" or "Board delayed"
+                if not indexed then run.pendingIndex = {record = saved, success = "Saved"} end
             end
         end
         localBoard(lane)
-        sync(player, session)
+        if session.lane == lane then sync(player, session) end
     end)
 end
 
@@ -531,10 +661,16 @@ local function contact(lane, gate, hit)
     if not result then return end
     if result == "finish" then
         local revision = session.revision
-        if improved then save(player, session) end
+        -- Retry a failed best on the next finish, even when that lap was slower.
+        -- save() snapshots the best splits, never the most recent lap.
+        if improved or session:current().retryBest then
+            save(player, session, lane)
+        else
+            repair(player, session, lane)
+        end
         localBoard(lane)
         task.delay(config.finishSeconds, function()
-            if sessions[player] == session and session:expire(revision) then
+            if not closing and sessions[player] == session and session:expire(revision) then
                 sync(player, session)
                 place(player, session, player.Character)
             end
@@ -544,11 +680,31 @@ local function contact(lane, gate, hit)
 end
 
 lanes = World.build(config, Layout, contact)
+if game:GetService("RunService"):IsStudio() then
+    local total = World.check(config, Layout, lanes)
+    print(string.format("[ObbyRelay] Geometry OK: %d courses, %d gates. Record saving: %s",
+        #config.courses, total, config.saveRecords and "requested" or "off"))
+end
 for lane = 1, #config.courses do
     localBoard(lane)
     if stores[lane] then
         network:SetAttribute("Global" .. lane, "Loading leaderboard")
         task.spawn(globalBoard, lane, stores[lane])
+    end
+end
+
+-- Reserve one group in this demo only. Never reconfigure an existing
+-- group or override body parts assigned by another controller.
+local racerGroup = "ObbyRelayRacers"
+local passThrough = false
+if config.racersPassThrough then
+    passThrough = pcall(function()
+        assert(not workspace:IsCollisionGroupRegistered(racerGroup))
+        workspace:RegisterCollisionGroup(racerGroup)
+        workspace:CollisionGroupSetCollidable(racerGroup, racerGroup, false)
+    end)
+    if not passThrough then
+        warn("[ObbyRelay] Racer group unavailable. Keeping normal collisions.")
     end
 end
 
@@ -564,6 +720,17 @@ local function join(player)
     load(player, session)
     sync(player, session)
     local function spawn(character)
+        if sessions[player] ~= session or character ~= player.Character then return end
+        if passThrough then
+            local function assign(part)
+                if sessions[player] == session and player.Character == character and part.Parent == character
+                    and part:IsA("BasePart") and part.CollisionGroup == "Default" then
+                    part.CollisionGroup = racerGroup
+                end
+            end
+            character.ChildAdded:Connect(assign)
+            for _, part in ipairs(character:GetChildren()) do assign(part) end
+        end
         if character:WaitForChild("HumanoidRootPart", 8) then place(player, session, character) end
     end
     player.CharacterAdded:Connect(spawn)
@@ -578,8 +745,18 @@ action.OnServerEvent:Connect(function(player, kind, index)
     sync(player, session)
     place(player, session, player.Character)
 end)
+-- One final bounded save per previously failed course. A pending save
+-- already owns its snapshot and is counted by BindToClose.
+local function flushFailed(player, session)
+    for lane, run in ipairs(session.runs) do
+        if run.retryBest then save(player, session, lane) end
+    end
+end
 Players.PlayerRemoving:Connect(function(player)
+    local session = sessions[player]
+    if not session then return end
     sessions[player] = nil
+    if not closing then flushFailed(player, session) end
     for lane = 1, #config.courses do localBoard(lane) end
 end)
 Players.PlayerAdded:Connect(join)
@@ -589,6 +766,7 @@ network.Parent = Shared
 game:BindToClose(function()
     closing = true
     local deadline = os.clock() + 20
+    for player, session in pairs(sessions) do flushFailed(player, session) end
     while saving &gt; 0 and os.clock() &lt; deadline do task.wait(0.1) end
 end)
 
@@ -662,7 +840,17 @@ local drawer = round(box(gui, "ScrollingFrame", "Options", UDim2.new(0.5,0,0,104
     UDim2.new(0.94,0,1,-112), ink), 16)
 drawer.AnchorPoint, drawer.Visible = Vector2.new(0.5,0), false
 drawer.ScrollBarThickness, drawer.ScrollingDirection = 4, Enum.ScrollingDirection.Y
+-- The folder and its metadata may replicate on different frames.
 local n = network:GetAttribute("Count")
+while n == nil and gui.Parent do
+    clock.Text = "Loading courses"
+    task.wait(0.1)
+    n = network:GetAttribute("Count")
+end
+if not gui.Parent then return end
+local function courseTitle(index)
+    return network:GetAttribute("Title" .. index) or ("Course " .. index)
+end
 local height = 294 + n*50
 drawer.CanvasSize = UDim2.fromOffset(0,height)
 Instance.new("UISizeConstraint", drawer).MaxSize = Vector2.new(400,height)
@@ -674,7 +862,7 @@ menu.Activated:Connect(toggle)
 text(drawer, "Prompt", "Changing courses resets this run.", UDim2.fromOffset(14,7), UDim2.new(1,-28,0,24), 14, soft)
 local options = {}
 for i = 1, n do
-    local row = button(drawer, "Course" .. i, network:GetAttribute("Title" .. i),
+    local row = button(drawer, "Course" .. i, courseTitle(i),
         UDim2.fromOffset(12,34+(i-1)*50), UDim2.new(1,-24,0,44))
     options[i] = row
     row.Activated:Connect(function()
@@ -687,14 +875,23 @@ local restart = button(drawer, "Restart", "Restart run", UDim2.fromOffset(12,y),
 restart.Activated:Connect(function() action:FireServer("restart") toggle() end)
 local boardMode = button(drawer, "BoardMode", "Server top 5", UDim2.fromOffset(12,y+54), UDim2.new(1,-24,0,44))
 local global = false
-boardMode.Activated:Connect(function() global = not global end)
 local board = text(drawer, "Rows", "", UDim2.fromOffset(17,y+106), UDim2.new(1,-34,0,108), 15, white)
 board.TextYAlignment = Enum.TextYAlignment.Top
 local status = text(drawer, "Status", "", UDim2.fromOffset(16,y+218), UDim2.new(1,-32,0,28), 13, soft)
 
+-- Custom courses can pick any accent, including the HUD background.
+-- Use the demo mint when the accent cannot contrast with the dark panel.
+local function channel(v)
+    return v &lt;= 0.04045 and v/12.92 or ((v+0.055)/1.055)^2.4
+end
+local function luminance(color)
+    return 0.2126*channel(color.R) + 0.7152*channel(color.G) + 0.0722*channel(color.B)
+end
+local minLuminance = 4.5*(luminance(ink)+0.05)-0.05
 local function render()
     local lane = player:GetAttribute("RelayLane") or 1
     local tint = network:GetAttribute("Tint" .. lane) or mint
+    if luminance(tint) &lt; minLuminance then tint = mint end
     local gate = player:GetAttribute("Gate") or 0
     local total = player:GetAttribute("RelayCount") or 1
     local time = player:GetAttribute("RelayTime")
@@ -703,7 +900,7 @@ local function render()
     local pb = player:GetAttribute("Best")
     local state = player:GetAttribute("RelayStatus") or "Session only"
     title.TextColor3, bar.BackgroundColor3 = tint, tint
-    title.Text = string.upper(network:GetAttribute("Title" .. lane)) .. "   /   " ..
+    title.Text = string.upper(courseTitle(lane)) .. "   /   " ..
         (time and "FINISH" or string.format("GATE  %02d / %02d", gate, total))
     bar.Size = UDim2.fromScale(math.clamp(gate/total,0,1),1)
     clock.Text = time and string.format("%.3f s",time) or
@@ -719,7 +916,7 @@ local function render()
     for i, row in ipairs(options) do
         row.BackgroundColor3 = i == lane and tint or slate
         row.TextColor3 = i == lane and ink or white
-        row.Text = network:GetAttribute("Title" .. i) .. (i == lane and "   (current)" or "")
+        row.Text = courseTitle(i) .. (i == lane and "   (current)" or "")
     end
     local worldwide = network:GetAttribute("Global" .. lane)
     local showGlobal = global and worldwide ~= nil
@@ -729,6 +926,11 @@ local function render()
     board.Text = (showGlobal and worldwide or network:GetAttribute("Local" .. lane)) or "No finishes yet"
     status.Text = "Session finishes  " .. (player:GetAttribute("RelayWins") or 0) .. "    /    " .. state
 end
+boardMode.Activated:Connect(function()
+    if not boardMode.Interactable then return end
+    global = not global
+    render()
+end)
 player.AttributeChanged:Connect(render)
 network.AttributeChanged:Connect(render)
 render()

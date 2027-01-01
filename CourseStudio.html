@@ -27,15 +27,36 @@ hr{border:0;border-top:1px solid var(--edge);margin:18px 0}
 details{margin:18px 0 32px}summary{cursor:pointer;font-weight:700}textarea{width:100%;margin:14px 0 8px;background:#112722;border:none;border-radius:10px;padding:20px;color:#e0f7d6;resize:vertical;font:14px/1.6 var(--mono)}.foot{padding-bottom:24px;font-size:13px}
 @media(max-width:950px){.layout{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:1fr 1fr;gap:15px}.side .panel{margin:0}#map{height:290px}}
 @media(max-width:640px){header{gap:14px}.side{display:flex;flex-direction:column}.actions{gap:5px}.actions button{font-size:13px;padding:8px}.intro{gap:14px}.intro label{width:100%}.boardTitle,.strip,.panel{padding:15px}.metric b{font-size:19px}.strip{gap:18px}#map{min-width:540px;height:255px}.brand span{font-size:15px}.layout{gap:14px}}
+#set{margin-bottom:16px;padding:13px 16px;gap:12px}
+#set label{flex:1 1 180px;min-width:0}
+#set .actions{align-self:flex-end;flex-wrap:wrap}
+#draftStatus{flex:1 0 100%;margin:0;color:var(--green)}
+#draftStatus:empty{display:none}
+#draftStatus.bad{color:#982e17}
+#issues{padding:0;list-style:none;margin:6px 0 0;max-height:220px;overflow:auto}
+#issues button{display:block;text-align:left;width:100%;white-space:normal;color:#853616;background:#fff6ee;border-color:#f1d7c7;margin:5px 0;overflow-wrap:anywhere}
+#issues button:focus-visible{outline-offset:-3px}
+input[aria-invalid=true]{border:2px solid #a63f16;background:#fff4eb}
+#courseTitle{overflow-wrap:anywhere;max-width:100%}
+@media(max-width:460px){#set .actions{width:100%}#set .actions button{flex:1;padding:6px 4px}}
+@media(max-width:640px){
+  header .actions{width:100%;display:grid;grid-template-columns:1fr 1fr}
+  header .actions button{padding:8px 4px;line-height:1.25}
+}
 </style></head>
 <body>
 <header>
 <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#195e49"/><path fill="#d4f779" d="M5 22h8v5H5zm8-7h8v5h-8zm8-7h8v5h-8z"/></svg>ObbyRelay <span>Course Studio</span></div>
-<div class="actions"><button id="open">Open draft</button><input id="upload" type="file" accept=".json,application/json" hidden style="display:none"><button id="save">Save draft</button><button id="export" class="primary">Export Courses.luau &darr;</button></div>
+<div class="actions"><button id="open">Open draft</button><input id="upload" type="file" accept=".json,application/json" hidden style="display:none"><button id="save">Save draft</button><button id="export">Export Courses.luau &darr;</button><button id="place" class="primary">Download Studio place &darr;</button></div>
 </header>
 <main>
-<div class="row intro"><div><h1>Build your course</h1><p>Select a gate to shape the route. All edits stay in this tab.</p></div>
+<div class="row intro"><div><h1>Build your course</h1><p>Edit a gate, download the place, then open it in Roblox Studio and press Play.</p></div>
 <label>Start from a preset<select id="preset"><option value="-1" disabled>Custom layout</option><option value="0">Skyline &middot; 10 gates</option><option value="1">Drift &middot; 8 gates</option><option value="2">Summit &middot; 14 gates</option></select></label></div>
+<section class="panel row" id="set" aria-label="Course list">
+<label>Edit course<select id="lane"></select></label>
+<div class="actions"><button id="append">Add course</button><button id="merge">Append draft</button><input id="mergeFile" type="file" accept=".json,application/json" hidden style="display:none"><button id="first">Make first</button><button id="drop">Remove course</button></div>
+<p id="draftStatus" class="tiny" role="status" aria-live="polite"></p>
+</section>
 <div class="layout"><div>
 <section class="dark" aria-label="Map preview">
 <div class="boardTitle"><div><span class="kicker">Live preview</span><h2 id="courseTitle">Skyline</h2></div><div class="mode"><button id="top" aria-pressed="true">Top view</button><button id="side" aria-pressed="false">Elevation</button></div></div>
@@ -43,13 +64,15 @@ details{margin:18px 0 32px}summary{cursor:pointer;font-weight:700}textarea{width
 <div class="strip"><div class="metric"><small>Gates</small><b id="count"></b></div><div class="metric"><small>Forward distance</small><b id="dist"></b></div><div class="metric"><small>Highest gate</small><b id="high"></b></div></div>
 <p id="help">Choose a numbered pad. The highlighted outline marks your current selection.</p>
 </section>
-<section class="panel" aria-label="Route checks"><div class="row"><h2>Route checks</h2><span class="badge" id="badge"></span></div><p id="alert" role="status"></p></section>
+<section class="panel" aria-label="Route checks"><div class="row"><h2>Route checks</h2><span class="badge" id="badge"></span></div><p id="alert" role="status" aria-live="polite"></p><ul id="issues" aria-label="Jump to a problem"></ul></section>
 </div>
 <div class="side">
 <section class="panel"><div class="row"><h2 id="gateTitle">Gate</h2><div class="actions"><button id="undo">Undo</button><button id="redo">Redo</button></div></div>
-<div id="gateBar" aria-label="Select a gate"></div>
+<p class="tiny" id="keys">Use Left and Right to select a gate, Home for START or End for FINISH.</p>
+<div id="gateBar" role="toolbar" aria-label="Select a gate" aria-describedby="keys"></div>
 <div class="pair"><label>Side offset (studs)<input id="x" type="number" min="-22" max="22" step="1"></label><label>Height (studs)<input id="y" type="number" min="-8" max="50" step="1"></label></div>
-<p class="tiny" id="gateHelp"></p><div class="pair"><button id="add" class="primary">Insert after</button><button id="remove">Remove</button></div>
+<p class="tiny" id="gateHelp" role="status"></p>
+<button id="fit" hidden>Fit gate</button><div class="pair"><button id="add" class="primary">Insert after</button><button id="remove">Remove</button></div>
 </section>
 <section class="panel"><h2>Course settings</h2>
 <div class="pair"><label>Name<input id="title" maxlength="12"></label><label>Accent<input id="color" type="color"></label></div>
@@ -58,9 +81,932 @@ details{margin:18px 0 32px}summary{cursor:pointer;font-weight:700}textarea{width
 <div class="three"><label>Width<input id="width" type="number" min="6" max="16"></label><label>Depth<input id="depth" type="number" min="6" max="12"></label><label>Stride<input id="stride" type="number" min="8" max="18"></label></div>
 <p class="tiny">Stride measures the distance between pad centers in studs. Subtract depth to get the gap.</p>
 </section></div></div>
-<details class="panel"><summary>Preview and copy Luau</summary><textarea id="source" aria-label="Generated Luau module" readonly rows="14"></textarea><div class="row"><button id="copy" class="primary">Copy module</button><p class="tiny">Replaces the course list with one course. Saving is off.</p></div></details>
+<details class="panel"><summary>Preview and copy Luau</summary><textarea id="source" aria-label="Generated Luau module" readonly rows="14"></textarea><div class="row"><button id="copy" class="primary">Copy module</button><p class="tiny">Both exports include every course in order. Cloud saving is off.</p></div></details>
 <p class="foot" id="feedback" role="status">Save a draft before leaving this tab. Exported modules belong in ServerScriptService &rarr; Courses.</p>
 </main>
+<!-- Generated by build.mjs. This inert template contains the game, with a single course slot. -->
+<script type="text/plain" id="place-template"><roblox version="4"><External>null</External><External>nil</External>
+<Item class="Workspace" referent="RBXWorkspace"><Properties><string name="Name">Workspace</string></Properties></Item>
+<Item class="ServerScriptService" referent="RBXServerScriptService"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBXRelay"><Properties><string name="Name">Relay</string><ProtectedString name="Source">-- One independent run per racer. Supply monotonic timestamps in seconds.
+local Relay = {}
+Relay.__index = Relay
+
+function Relay.new(count)
+    assert(type(count) == "number" and count &gt;= 2 and count % 1 == 0, "Need at least two gates")
+    return setmetatable({count = count, gate = 0, wins = 0, splits = {}}, Relay)
+end
+
+function Relay:touch(index, now)
+    if index ~= self.gate + 1 or index &gt; self.count then return false end
+    assert(type(now) == "number" and now &gt;= 0 and now &lt; math.huge, "Invalid clock")
+    if self.last and now &lt; self.last then return false end
+    self.last = now
+    self.gate = index
+    if index == 1 then
+        self.start = now
+        self.splits[1] = 0
+        return "start"
+    end
+    local elapsed = now - self.start
+    self.splits[index] = elapsed
+    -- Compare with the same gate on the fastest completed run.
+    self.delta = self.bestSplits and elapsed - self.bestSplits[index]
+    if index == self.count then
+        self.time = elapsed
+        if not self.best or elapsed &lt; self.best then
+            self.best = elapsed
+            self.bestSplits = table.clone(self.splits)
+        end
+        self.wins += 1
+        return "finish"
+    end
+    return "split"
+end
+
+function Relay:reset()
+    self.splits, self.delta = {}, nil
+    self.gate, self.start, self.time, self.last = 0, nil, nil, nil
+end
+
+return Relay
+</ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXCourses"><Properties><string name="Name">Courses</string><ProtectedString name="Source">@@OBBYRELAY_COURSES@@</ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXLayout"><Properties><string name="Name">Layout</string><ProtectedString name="Source">-- Fail at startup with a clear message instead of building a broken course.
+local Layout = {}
+
+local function within(n, low, high)
+    return type(n) == "number" and n &gt;= low and n &lt;= high
+end
+
+function Layout.validate(config)
+    assert(type(config.saveRecords) == "boolean", "saveRecords must be boolean")
+    assert(config.racersPassThrough == nil or type(config.racersPassThrough) == "boolean",
+        "racersPassThrough must be boolean when present")
+    assert(within(config.finishSeconds, 2, 30), "finishSeconds must be 2 to 30")
+    assert(#config.courses &gt;= 1 and #config.courses &lt;= 3, "Choose one to three courses")
+    local ids = {}
+    for i, course in ipairs(config.courses) do
+        local id = course.id
+        assert(type(id) == "string" and id:match("^[%w_]+$") and #id &lt;= 24 and not ids[id],
+            "Use unique course ids of 1 to 24 letters, digits or underscores")
+        ids[id] = true
+        assert(type(course.title) == "string" and #course.title &gt; 0 and #course.title &lt;= 12, id .. " title")
+        assert(#course.accent == 3, id .. " needs RGB")
+        for _, channel in ipairs(course.accent) do assert(within(channel, 0, 255), id .. " RGB") end
+        assert(within(course.width, 6, 16) and within(course.depth, 6, 12), id .. " pad size")
+        assert(within(course.stride, course.depth + 2, course.depth + 6), id .. " gap must be 2 to 6 studs")
+        assert(#course.route &gt;= 2 and #course.route &lt;= 80, id .. " needs 2 to 80 gates")
+        local last = {0, 0}
+        for j, point in ipairs(course.route) do
+            local label = id .. " gate " .. j
+            assert(j &gt; 1 or (point[1] == 0 and point[2] == 0), label .. " must be {0,0}")
+            assert(within(point[1], -22, 22) and within(point[2], -8, 50), label .. " out of range")
+            assert(math.abs(point[1] - last[1]) &lt;= course.width and
+                within(point[2] - last[2], -5, 2), label .. " jump too large")
+            last = point
+        end
+    end
+end
+
+function Layout.position(course, lane, index)
+    local point = course.route[index]
+    return (lane - 1) * 80 + point[1], 60 + point[2], -(index - 1) * course.stride
+end
+
+return Layout
+</ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXRecords"><Properties><string name="Name">Records</string><ProtectedString name="Source">-- Pure helpers shared by storage and the race controller. Times are in seconds.
+local Records = {}
+
+function Records.valid(record, count)
+    if type(record) ~= "table" or record.version ~= 1 or type(record.splits) ~= "table" then
+        return false
+    end
+    local splits = record.splits
+    if #splits ~= count or splits[1] ~= 0 then return false end
+    for i = 2, count do
+        local n = splits[i]
+        if type(n) ~= "number" or not (n &gt;= splits[i - 1] and n &lt; math.huge) then return false end
+    end
+    return record.time == splits[count] and record.time &gt; 0
+end
+
+function Records.snapshot(run)
+    return {version = 1, time = run.best, splits = table.clone(run.bestSplits)}
+end
+
+-- Never overwrite an unrecognized record, including data from a newer schema.
+function Records.merge(old, candidate, count)
+    assert(Records.valid(candidate, count), "Invalid new race record")
+    if old == nil then return candidate end
+    assert(Records.valid(old, count), "Incompatible existing race record")
+    if candidate.time &lt; old.time then return candidate end
+    return old
+end
+
+function Records.apply(run, record)
+    if not Records.valid(record, run.count) then return false end
+    if run.best and run.best &lt;= record.time then return false end
+    run.best = record.time
+    run.bestSplits = table.clone(record.splits)
+    if run.gate &gt; 1 then run.delta = run.splits[run.gate] - run.bestSplits[run.gate] end
+    return true
+end
+
+function Records.milliseconds(seconds)
+    return math.max(1, math.floor(seconds * 1000 + 0.5))
+end
+
+function Records.rank(rows, limit)
+    local result = table.clone(rows)
+    table.sort(result, function(a, b)
+        if a.time == b.time then return a.id &lt; b.id end
+        return a.time &lt; b.time
+    end)
+    while #result &gt; limit do table.remove(result) end
+    return result
+end
+
+return Records
+</ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXStorage"><Properties><string name="Name">Storage</string><ProtectedString name="Source">-- Inject stores and a sleep callback so failures are testable without Roblox.
+local Storage = {}
+Storage.__index = Storage
+
+function Storage.new(records, store, ordered, sleep)
+    return setmetatable({records = records, store = store, ordered = ordered, sleep = sleep}, Storage)
+end
+
+function Storage:attempt(operation)
+    for attempt = 1, 3 do
+        local ok, result = pcall(operation)
+        if ok then return true, result end
+        if attempt &lt; 3 then self.sleep(2 ^ (attempt - 1)) end
+    end
+    return false, nil
+end
+
+function Storage:read(id, count)
+    local ok, record = self:attempt(function() return self.store:GetAsync(tostring(id)) end)
+    if not ok or (record ~= nil and not self.records.valid(record, count)) then return false, nil end
+    return true, record
+end
+
+function Storage:index(id, record)
+    local ms = self.records.milliseconds(record.time)
+    return self:attempt(function()
+        return self.ordered:UpdateAsync(tostring(id), function(old)
+            if old == nil then return ms end
+            return math.min(ms, old)
+        end)
+    end)
+end
+
+function Storage:save(id, count, candidate)
+    if not self.records.valid(candidate, count) then return nil, false end
+    local ok, saved = self:attempt(function()
+        return self.store:UpdateAsync(tostring(id), function(old)
+            return self.records.merge(old, candidate, count)
+        end)
+    end)
+    if not ok or not self.records.valid(saved, count) then return nil, false end
+    local indexed = self:index(id, saved)
+    return saved, indexed
+end
+
+function Storage:top(limit)
+    return self:attempt(function()
+        local page = self.ordered:GetSortedAsync(true, limit):GetCurrentPage()
+        local rows = {}
+        for _, entry in ipairs(page) do
+            local id = type(entry) == "table" and tonumber(entry.key)
+            if id and id &gt; 0 and id % 1 == 0 and type(entry.value) == "number"
+                and entry.value &gt; 0 and entry.value % 1 == 0 then
+                table.insert(rows, {id = id, time = entry.value / 1000})
+            end
+        end
+        return rows
+    end)
+end
+
+return Storage
+</ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXSession"><Properties><string name="Name">Session</string><ProtectedString name="Source">-- Stateful decisions live here. The Roblox server supplies all times and touches.
+local Session = {}
+Session.__index = Session
+
+function Session.new(relay, config)
+    local self = setmetatable({lane = 1, revision = 0, nextAction = 0,
+        runs = {}, falls = 0, config = config}, Session)
+    for index, course in ipairs(config.courses) do
+        self.runs[index] = relay.new(#course.route)
+    end
+    return self
+end
+
+function Session:current()
+    return self.runs[self.lane]
+end
+
+function Session:restart(lane)
+    self:current():reset()
+    self.lane = lane
+    self.falls = 0
+    self.revision += 1
+end
+
+-- Only intentional actions reset progress. The client cannot set a gate or time.
+function Session:action(action, value, now)
+    if now &lt; self.nextAction then return false end
+    local lane = self.lane
+    if action == "course" then
+        if type(value) ~= "number" or value % 1 ~= 0 or not self.runs[value] or lane == value then
+            return false
+        end
+        lane = value
+    elseif action ~= "restart" then
+        return false
+    end
+    self.nextAction = now + 0.75
+    self:restart(lane)
+    return true
+end
+
+function Session:touch(lane, gate, now)
+    if lane ~= self.lane then return false end
+    local run = self:current()
+    local old = run.best
+    local result = run:touch(gate, now)
+    return result, result == "finish" and old ~= run.best
+end
+
+function Session:expire(revision)
+    if revision ~= self.revision or not self:current().time then return false end
+    self:restart(self.lane)
+    return true
+end
+
+return Session
+</ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXWorld"><Properties><string name="Name">World</string><ProtectedString name="Source">-- Geometry is generated on the server. Decorative parts never trigger checkpoints.
+local World = {}
+local ink = Color3.fromRGB(26, 34, 55)
+local slate = Color3.fromRGB(62, 77, 106)
+local white = Color3.fromRGB(236, 244, 255)
+local gold = Color3.fromRGB(255, 201, 82)
+
+local function part(parent, name, position, size, color, solid, class)
+    local p = Instance.new(class or "Part")
+    p.Name, p.Anchored, p.Size, p.Position = name, true, size, position
+    p.CanCollide, p.CanTouch, p.CanQuery = solid == true, solid == true, solid == true
+    p.Material, p.Color = Enum.Material.SmoothPlastic, color
+    p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+    p.Parent = parent
+    return p
+end
+
+local function light(parent, pos, size, tint)
+    local p = part(parent, "Inlay", pos, size, tint)
+    p.Material = Enum.Material.Neon
+    p.CastShadow = false
+    return p
+end
+
+local function flag(pad, title, tint, height)
+    local sign = Instance.new("BillboardGui")
+    sign.Size, sign.StudsOffset = UDim2.fromOffset(120, 30), Vector3.new(0, height, 0)
+    sign.MaxDistance, sign.Parent = 35, pad
+    local label = Instance.new("TextLabel")
+    label.Size, label.BackgroundTransparency = UDim2.fromScale(1, 1), 0.1
+    label.Text, label.BackgroundColor3, label.TextColor3 = title, ink, tint
+    label.Font, label.TextSize, label.Parent = Enum.Font.GothamBold, 16, sign
+    Instance.new("UICorner", label).CornerRadius = UDim.new(0, 8)
+end
+
+local function arch(parent, pos, width, tint)
+    for _, side in ipairs({-1, 1}) do
+        local post = pos + Vector3.new(side * (width / 2 + 0.35), 4.2, 0)
+        part(parent, "Arch", post, Vector3.new(0.7, 9, 1), ink)
+        light(parent, post + Vector3.new(0, 0, 0.52), Vector3.new(0.23, 8, 0.06), tint)
+    end
+    light(parent, pos + Vector3.new(0, 8.8, 0), Vector3.new(width + 1.4, 0.35, 1), tint)
+end
+
+function World.build(config, layout, touched)
+    local root = Instance.new("Folder")
+    root.Name, root.Parent = "ObbyRelay", workspace
+    local lanes = {}
+    for i, course in ipairs(config.courses) do
+        local lane = Instance.new("Folder")
+        lane.Name, lane.Parent = course.id, root
+        local color = Color3.fromRGB(table.unpack(course.accent))
+        local start = Vector3.new(layout.position(course, i, 1))
+        local lobby = part(lane, "Lobby", start + Vector3.new(0, 0, course.depth/2 + 11),
+            Vector3.new(18, 1, 16), ink, true, "SpawnLocation")
+        lobby.Neutral, lobby.Duration = true, 0
+        light(lane, lobby.Position + Vector3.new(0, 0.52, -7.7), Vector3.new(17, 0.05, 0.45), color)
+        local gates = {[0] = lobby}
+        lanes[i] = gates
+        for j = 1, #course.route do
+            local pos = Vector3.new(layout.position(course, i, j))
+            local width, depth = course.width, course.depth
+            local finish = j == #course.route
+            local tint = finish and gold or color
+            local pad = part(lane, "Gate" .. j, pos, Vector3.new(width, 1, depth), ink, true)
+            gates[j] = pad
+            pad:SetAttribute("GateIndex", j)
+            pad:SetAttribute("CourseId", course.id)
+            part(lane, "Base", pos - Vector3.new(0, 1, 0), Vector3.new(width-1, 1, depth-1), slate)
+            light(lane, pos + Vector3.new(0, 0.52, -depth/2+0.3), Vector3.new(width-0.5, 0.05, 0.38), tint)
+            light(lane, pos + Vector3.new(0, -0.1, depth/2+0.02), Vector3.new(width-1, 0.32, 0.05), tint)
+            for _, side in ipairs({-1, 1}) do
+                local arrow = light(lane, pos + Vector3.new(0.56*side, 0.52, 0), Vector3.new(0.32, 0.05, 1.7), white)
+                arrow.Orientation = Vector3.new(0, 45*side, 0)
+            end
+            if finish or j == 1 then arch(lane, pos, width, tint) end
+            flag(pad, finish and "FINISH" or j == 1 and "START" or string.format("%02d", j), tint,
+                (finish or j == 1) and 7 or 3.5)
+            pad.Touched:Connect(function(hit) touched(i, j, hit) end)
+
+            -- Decorative skyline stays outside the racing lane.
+            local side = j % 2 == 0 and 1 or -1
+            local h = 22 + (j*17 + i*3) % 47
+            local center = Vector3.new(start.X + side*32, h/2-4, pos.Z)
+            part(lane, "Tower", center, Vector3.new(8, h, 9), slate)
+            light(lane, center + Vector3.new(0, h/2, 0), Vector3.new(8.1, 0.35, 9.1), color)
+        end
+    end
+    return lanes
+end
+
+-- Check the actual generated instances in Studio, not just the input data.
+local function matches(v, x, y, z)
+    return math.abs(v.X-x) &lt; 0.01 and math.abs(v.Y-y) &lt; 0.01 and math.abs(v.Z-z) &lt; 0.01
+end
+
+function World.check(config, layout, lanes)
+    local count = 0
+    for lane, course in ipairs(config.courses) do
+        local gates = lanes[lane]
+        local spawn = gates and gates[0]
+        assert(spawn and spawn.ClassName == "SpawnLocation" and spawn.Enabled and
+            spawn.Neutral and spawn.Anchored and spawn.CanCollide, course.id .. ": unusable lobby spawn")
+        local folder = spawn.Parent
+        assert(folder and folder.Name == course.id and folder.Parent and
+            folder.Parent.Name == "ObbyRelay" and folder.Parent.Parent == workspace,
+            course.id .. ": detached course")
+        local sx, sy, sz = layout.position(course, lane, 1)
+        assert(matches(spawn.Size, 18, 1, 16) and
+            matches(spawn.Position, sx, sy, sz + course.depth/2 + 11),
+            course.id .. ": incorrect lobby size or position")
+        for i = 1, #course.route do
+            local pad = gates[i]
+            local label = course.id .. " gate " .. i
+            assert(pad and pad.Parent == spawn.Parent and pad.Anchored and
+                pad.CanTouch and pad.CanCollide, label .. ": missing or inactive pad")
+            assert(pad:GetAttribute("GateIndex") == i and pad:GetAttribute("CourseId") == course.id,
+                label .. ": incorrect checkpoint identity")
+            local x, y, z = layout.position(course, lane, i)
+            assert(matches(pad.Size, course.width, 1, course.depth), label .. ": unexpected size")
+            assert(matches(pad.Position, x, y, z), label .. ": unexpected position")
+            count += 1
+        end
+    end
+    return count
+end
+
+return World
+</ProtectedString></Properties></Item>
+<Item class="Script" referent="RBXSkyline"><Properties><string name="Name">Skyline</string><ProtectedString name="Source">local Players = game:GetService("Players")
+local Shared = game:GetService("ReplicatedStorage")
+local Data = game:GetService("DataStoreService")
+local config = require(script.Parent.Courses)
+local Layout = require(script.Parent.Layout)
+local Relay = require(script.Parent.Relay)
+local Session = require(script.Parent.Session)
+local World = require(script.Parent.World)
+local Records = require(script.Parent.Records)
+local Storage = require(script.Parent.Storage)
+Layout.validate(config)
+
+local sessions, lanes, stores = {}, {}, {}
+local network = Instance.new("Folder")
+network.Name = "ObbyRelay"
+network:SetAttribute("Count", #config.courses)
+local action = Instance.new("RemoteEvent")
+action.Name, action.Parent = "Action", network
+local saving, closing = 0, false
+
+for index, course in ipairs(config.courses) do
+    network:SetAttribute("Title" .. index, course.title)
+    network:SetAttribute("Tint" .. index, Color3.fromRGB(table.unpack(course.accent)))
+    if config.saveRecords then
+        local ok, adapter = pcall(function()
+            return Storage.new(Records, Data:GetDataStore("RelayTimes_v1", course.id),
+                Data:GetOrderedDataStore("RelayBoard_v1", course.id), task.wait)
+        end)
+        if ok then stores[index] = adapter else warn("Records unavailable for " .. course.id) end
+    end
+end
+
+local function formatBoard(rows)
+    local lines = {}
+    for rank, row in ipairs(rows) do
+        lines[rank] = string.format("%d.  %s    %.3fs", rank, row.name, row.time)
+    end
+    return #lines == 0 and "No finishes yet" or table.concat(lines, "\n")
+end
+
+local function localBoard(lane)
+    local rows = {}
+    for player, session in pairs(sessions) do
+        local run = session.runs[lane]
+        if run.best then
+            table.insert(rows, {id = player.UserId, name = player.Name, time = run.best})
+        end
+    end
+    network:SetAttribute("Local" .. lane, formatBoard(Records.rank(rows, 5)))
+end
+
+local function globalBoard(lane, store)
+    -- Keep only this lane's last completed snapshot. Never overwrite
+    -- it with an outage message, even after repeated failed refreshes.
+    local last
+    while not closing do
+        local ok, rows = store:top(5)
+        if closing then return end
+        if ok then
+            for _, row in ipairs(rows) do
+                local found, name = pcall(function() return Players:GetNameFromUserIdAsync(row.id) end)
+                if closing then return end
+                row.name = found and name or "Racer"
+            end
+            last = formatBoard(rows)
+        end
+        local display = ok and last or (last and "Last known results\n" .. last) or "Temporarily unavailable"
+        network:SetAttribute("Global" .. lane, display)
+        task.wait(90)
+    end
+end
+
+local function sync(player, session)
+    if sessions[player] ~= session then return end
+    local run = session:current()
+    player:SetAttribute("RelayLane", session.lane)
+    player:SetAttribute("RelayCount", run.count)
+    player:SetAttribute("Gate", run.gate)
+    player:SetAttribute("Best", run.best)
+    player:SetAttribute("Started", run.start)
+    player:SetAttribute("RelayTime", run.time)
+    player:SetAttribute("RelayFinished", run.time ~= nil)
+    player:SetAttribute("RelayDelta", run.delta)
+    player:SetAttribute("RelayWins", run.wins)
+    player:SetAttribute("RelayFalls", session.falls)
+    player:SetAttribute("RelayStatus", run.status)
+    player:SetAttribute("Message", run.time and "Finish" or run.start and "Racing" or "Jump to START")
+end
+
+-- Index retries are separate from record saves. A slow retry must never
+-- report on, or replace, a newer record. The ordered store also keeps min.
+local function repair(player, session, lane)
+    local run = session.runs[lane]
+    local pending = run.pendingIndex
+    if not pending or pending.busy or closing then return end
+    pending.busy = true
+    saving += 1
+    task.spawn(function()
+        local ok, indexed = pcall(function()
+            return stores[lane]:index(player.UserId, pending.record)
+        end)
+        saving -= 1
+        if sessions[player] ~= session or run.pendingIndex ~= pending then return end
+        pending.busy = false
+        if ok and indexed then
+            run.pendingIndex = nil
+            run.status = pending.success
+        else
+            run.status = "Board delayed"
+        end
+        if session.lane == lane then sync(player, session) end
+    end)
+end
+
+-- An account may reconnect to this server while a prior write is in flight.
+-- Only the confirmed record crosses sessions. Wins, revisions, save tickets
+-- and current race state always belong to the new Player.
+local function confirmedAfterLeave(id, lane, saved, indexed)
+    for player, session in pairs(sessions) do
+        if player.UserId == id then
+            local run = session.runs[lane]
+            if not Records.valid(saved, run.count) then return end
+            -- nil means unvisited. A failed read (false) is complete,
+            -- so display the confirmed result while keeping read retry enabled.
+            if run.loaded == nil or run.reading then
+                if not run.confirmed or saved.time &lt; run.confirmed.time then
+                    run.confirmed = saved
+                end
+            elseif Records.apply(run, saved) then
+                if indexed and run.pendingIndex then
+                    -- A repair for the slower snapshot can still be in flight.
+                    run.pendingIndex = nil
+                    run.status = "Online"
+                elseif not indexed and run.loaded and not run.retryBest and run.status ~= "Saving" then
+                    run.pendingIndex = {record = saved, success = "Online"}
+                    repair(player, session, lane)
+                end
+                localBoard(lane)
+                if session.lane == lane then sync(player, session) end
+            end
+            return
+        end
+    end
+end
+
+local function load(player, session)
+    local lane, run = session.lane, session:current()
+    local store = stores[lane]
+    if run.loaded or run.reading or run.status == "Saving" or not store or player.UserId &lt;= 0 then return end
+    -- The HUD status belongs to the outstanding write if there is one.
+    -- Track read progress independently so a failed read stays retryable.
+    run.reading = true
+    if not run.retryBest then run.status = "Loading" end
+    task.spawn(function()
+        local ok, saved = store:read(player.UserId, run.count)
+        if sessions[player] ~= session then return end
+        run.reading = false
+        run.loaded = run.loaded or ok
+        if run.confirmed then
+            saved = Records.merge(saved, run.confirmed, run.count)
+            run.confirmed = nil
+        end
+        if saved then Records.apply(run, saved) end
+        -- A faster or equal durable result supersedes the failed write.
+        if run.retryBest and ok and saved and saved.time &lt;= run.best then
+            run.retryBest = false
+            run.status = "Loading"
+        end
+        if run.status == "Loading" then
+            run.status = ok and "Online" or "Load failed"
+            if ok and saved then
+                run.pendingIndex = {record = saved, success = "Online"}
+                repair(player, session, lane)
+            end
+        end
+        localBoard(lane)
+        if session.lane == lane then sync(player, session) end
+    end)
+end
+
+local function save(player, session, lane)
+    local run = session.runs[lane]
+    local store = stores[lane]
+    if not store or player.UserId &lt;= 0 then return end
+    local record = Records.snapshot(run)
+    local id = player.UserId
+    run.ticket = (run.ticket or 0) + 1
+    local ticket = run.ticket
+    run.pendingIndex = nil
+    run.status = "Saving"
+    run.retryBest = false
+    saving += 1
+    task.spawn(function()
+        local ok, saved, indexed = pcall(function() return store:save(id, run.count, record) end)
+        saving -= 1
+        if sessions[player] ~= session then
+            if ok and saved then confirmedAfterLeave(id, lane, saved, indexed) end
+            return
+        end
+        if ok and saved then Records.apply(run, saved) end
+        if run.ticket == ticket then
+            if not ok or not saved then
+                run.status = "Save failed"
+                run.retryBest = true
+            else
+                -- UpdateAsync returned the merged record, so no initial
+                -- read is needed even if an earlier request timed out.
+                run.loaded = true
+                run.status = indexed and "Saved" or "Board delayed"
+                if not indexed then run.pendingIndex = {record = saved, success = "Saved"} end
+            end
+        end
+        localBoard(lane)
+        if session.lane == lane then sync(player, session) end
+    end)
+end
+
+local function place(player, session, character)
+    if not character or sessions[player] ~= session or character ~= player.Character then return end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local pad = lanes[session.lane][session:current().gate]
+    character:PivotTo(pad.CFrame + Vector3.new(0, 4, 0))
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
+end
+
+local function contact(lane, gate, hit)
+    if closing then return end
+    local character = hit.Parent
+    if not character then return end
+    local player = Players:GetPlayerFromCharacter(character)
+    local session = player and sessions[player]
+    if not session or player.Character ~= character then return end
+    local human = character:FindFirstChildOfClass("Humanoid")
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root or not human or human.Health &lt;= 0 then return end
+    local pad = lanes[lane][gate]
+    local offset = root.Position - pad.Position
+    if math.abs(offset.X) &gt; pad.Size.X/2 + 2 or math.abs(offset.Z) &gt; pad.Size.Z/2 + 2
+        or offset.Y &lt; 0 or offset.Y &gt; 8 then return end
+    local result, improved = session:touch(lane, gate, workspace:GetServerTimeNow())
+    if not result then return end
+    if result == "finish" then
+        local revision = session.revision
+        -- Retry a failed best on the next finish, even when that lap was slower.
+        -- save() snapshots the best splits, never the most recent lap.
+        if improved or session:current().retryBest then
+            save(player, session, lane)
+        else
+            repair(player, session, lane)
+        end
+        localBoard(lane)
+        task.delay(config.finishSeconds, function()
+            if not closing and sessions[player] == session and session:expire(revision) then
+                sync(player, session)
+                place(player, session, player.Character)
+            end
+        end)
+    end
+    sync(player, session)
+end
+
+lanes = World.build(config, Layout, contact)
+if game:GetService("RunService"):IsStudio() then
+    local total = World.check(config, Layout, lanes)
+    print(string.format("[ObbyRelay] Geometry OK: %d courses, %d gates. Record saving: %s",
+        #config.courses, total, config.saveRecords and "requested" or "off"))
+end
+for lane = 1, #config.courses do
+    localBoard(lane)
+    if stores[lane] then
+        network:SetAttribute("Global" .. lane, "Loading leaderboard")
+        task.spawn(globalBoard, lane, stores[lane])
+    end
+end
+
+-- Reserve one group in this demo only. Never reconfigure an existing
+-- group or override body parts assigned by another controller.
+local racerGroup = "ObbyRelayRacers"
+local passThrough = false
+if config.racersPassThrough then
+    passThrough = pcall(function()
+        assert(not workspace:IsCollisionGroupRegistered(racerGroup))
+        workspace:RegisterCollisionGroup(racerGroup)
+        workspace:CollisionGroupSetCollidable(racerGroup, racerGroup, false)
+    end)
+    if not passThrough then
+        warn("[ObbyRelay] Racer group unavailable. Keeping normal collisions.")
+    end
+end
+
+local function join(player)
+    if sessions[player] then return end
+    local session = Session.new(Relay, config)
+    sessions[player] = session
+    for i, run in ipairs(session.runs) do
+        run.status = "Session only"
+        if config.saveRecords and not stores[i] then run.status = "Offline" end
+    end
+    player.RespawnLocation = lanes[1][0]
+    load(player, session)
+    sync(player, session)
+    local function spawn(character)
+        if sessions[player] ~= session or character ~= player.Character then return end
+        if passThrough then
+            local function assign(part)
+                if sessions[player] == session and player.Character == character and part.Parent == character
+                    and part:IsA("BasePart") and part.CollisionGroup == "Default" then
+                    part.CollisionGroup = racerGroup
+                end
+            end
+            character.ChildAdded:Connect(assign)
+            for _, part in ipairs(character:GetChildren()) do assign(part) end
+        end
+        if character:WaitForChild("HumanoidRootPart", 8) then place(player, session, character) end
+    end
+    player.CharacterAdded:Connect(spawn)
+    if player.Character then task.spawn(spawn, player.Character) end
+end
+
+action.OnServerEvent:Connect(function(player, kind, index)
+    local session = sessions[player]
+    if closing or not session or not session:action(kind, index, workspace:GetServerTimeNow()) then return end
+    player.RespawnLocation = lanes[session.lane][0]
+    load(player, session)
+    sync(player, session)
+    place(player, session, player.Character)
+end)
+-- One final bounded save per previously failed course. A pending save
+-- already owns its snapshot and is counted by BindToClose.
+local function flushFailed(player, session)
+    for lane, run in ipairs(session.runs) do
+        if run.retryBest then save(player, session, lane) end
+    end
+end
+Players.PlayerRemoving:Connect(function(player)
+    local session = sessions[player]
+    if not session then return end
+    sessions[player] = nil
+    if not closing then flushFailed(player, session) end
+    for lane = 1, #config.courses do localBoard(lane) end
+end)
+Players.PlayerAdded:Connect(join)
+for _, player in ipairs(Players:GetPlayers()) do join(player) end
+network.Parent = Shared
+
+game:BindToClose(function()
+    closing = true
+    local deadline = os.clock() + 20
+    for player, session in pairs(sessions) do flushFailed(player, session) end
+    while saving &gt; 0 and os.clock() &lt; deadline do task.wait(0.1) end
+end)
+
+-- One server loop catches falls even if no collision event fires.
+while not closing do
+    task.wait(0.15)
+    for player, session in pairs(sessions) do
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if root and root.Position.Y &lt; 38 then
+            if session:current().start and not session:current().time then session.falls += 1 end
+            place(player, session, character)
+            sync(player, session)
+        end
+    end
+end
+</ProtectedString></Properties></Item>
+</Item>
+<Item class="StarterPlayer" referent="RBXStarterPlayer"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBXStarterPlayerScripts"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBXTimer"><Properties><string name="Name">Timer</string><ProtectedString name="Source">-- ScreenGui stays inside the default Roblox safe area. No device-specific inputs.
+local player = game:GetService("Players").LocalPlayer
+local network = game:GetService("ReplicatedStorage"):WaitForChild("ObbyRelay")
+local action = network:WaitForChild("Action")
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn = "RelayClock", false
+gui.Parent = player:WaitForChild("PlayerGui")
+local ink, slate = Color3.fromRGB(17, 24, 42), Color3.fromRGB(41, 53, 77)
+local white, soft = Color3.fromRGB(246, 250, 255), Color3.fromRGB(194, 207, 226)
+local mint, gold = Color3.fromRGB(58, 235, 201), Color3.fromRGB(255, 194, 101)
+
+local function box(parent, class, name, pos, size, color)
+    local obj = Instance.new(class)
+    obj.Name, obj.Position, obj.Size = name, pos, size
+    obj.BorderSizePixel, obj.BackgroundColor3 = 0, color
+    obj.Parent = parent
+    return obj
+end
+
+local function round(obj, radius)
+    Instance.new("UICorner", obj).CornerRadius = UDim.new(0, radius)
+    return obj
+end
+
+local function text(parent, name, title, pos, size, fontSize, color)
+    local label = box(parent, "TextLabel", name, pos, size, ink)
+    label.BackgroundTransparency = 1
+    label.Text, label.TextColor3, label.TextXAlignment = title, color, Enum.TextXAlignment.Left
+    label.Font, label.TextScaled = Enum.Font.GothamBold, true
+    local limit = Instance.new("UITextSizeConstraint")
+    limit.MaxTextSize, limit.MinTextSize, limit.Parent = fontSize, 9, label
+    return label
+end
+
+local function button(parent, name, title, pos, size)
+    local btn = round(box(parent, "TextButton", name, pos, size, slate), 10)
+    btn.Text, btn.TextColor3, btn.TextSize, btn.Font = title, white, 14, Enum.Font.GothamBold
+    return btn
+end
+
+local panel = round(box(gui, "Frame", "HUD", UDim2.new(0.5,0,0,6), UDim2.new(0.94,0,0,92), ink), 16)
+panel.AnchorPoint = Vector2.new(0.5,0)
+Instance.new("UISizeConstraint", panel).MaxSize = Vector2.new(400,92)
+local title = text(panel, "Title", "SKYLINE", UDim2.fromOffset(14,6), UDim2.new(1,-104,0,18), 13, mint)
+local clock = text(panel, "Time", "Jump to START", UDim2.fromOffset(14,24), UDim2.new(0.5,-8,0,31), 23, white)
+local pace = text(panel, "Pace", "", UDim2.new(0.5,4,0,27), UDim2.new(0.5,-92,0,25), 14, mint)
+local best = text(panel, "Best", "", UDim2.fromOffset(14,55), UDim2.new(1,-26,0,20), 13, soft)
+local rail = round(box(panel, "Frame", "Track", UDim2.fromOffset(14,79), UDim2.new(1,-28,0,5), slate), 5)
+local bar = round(box(rail, "Frame", "Progress", UDim2.fromScale(0,0), UDim2.fromScale(0,1), mint), 5)
+local menu = button(panel, "Menu", "Menu", UDim2.new(1,-82,0,10), UDim2.fromOffset(70,44))
+
+local drawer = round(box(gui, "ScrollingFrame", "Options", UDim2.new(0.5,0,0,104),
+    UDim2.new(0.94,0,1,-112), ink), 16)
+drawer.AnchorPoint, drawer.Visible = Vector2.new(0.5,0), false
+drawer.ScrollBarThickness, drawer.ScrollingDirection = 4, Enum.ScrollingDirection.Y
+-- The folder and its metadata may replicate on different frames.
+local n = network:GetAttribute("Count")
+while n == nil and gui.Parent do
+    clock.Text = "Loading courses"
+    task.wait(0.1)
+    n = network:GetAttribute("Count")
+end
+if not gui.Parent then return end
+local function courseTitle(index)
+    return network:GetAttribute("Title" .. index) or ("Course " .. index)
+end
+local height = 294 + n*50
+drawer.CanvasSize = UDim2.fromOffset(0,height)
+Instance.new("UISizeConstraint", drawer).MaxSize = Vector2.new(400,height)
+local function toggle()
+    drawer.Visible = not drawer.Visible
+    menu.Text = drawer.Visible and "Close" or "Menu"
+end
+menu.Activated:Connect(toggle)
+text(drawer, "Prompt", "Changing courses resets this run.", UDim2.fromOffset(14,7), UDim2.new(1,-28,0,24), 14, soft)
+local options = {}
+for i = 1, n do
+    local row = button(drawer, "Course" .. i, courseTitle(i),
+        UDim2.fromOffset(12,34+(i-1)*50), UDim2.new(1,-24,0,44))
+    options[i] = row
+    row.Activated:Connect(function()
+        if player:GetAttribute("RelayLane") ~= i then action:FireServer("course", i) end
+        toggle()
+    end)
+end
+local y = 34 + n*50
+local restart = button(drawer, "Restart", "Restart run", UDim2.fromOffset(12,y), UDim2.new(1,-24,0,44))
+restart.Activated:Connect(function() action:FireServer("restart") toggle() end)
+local boardMode = button(drawer, "BoardMode", "Server top 5", UDim2.fromOffset(12,y+54), UDim2.new(1,-24,0,44))
+local global = false
+local board = text(drawer, "Rows", "", UDim2.fromOffset(17,y+106), UDim2.new(1,-34,0,108), 15, white)
+board.TextYAlignment = Enum.TextYAlignment.Top
+local status = text(drawer, "Status", "", UDim2.fromOffset(16,y+218), UDim2.new(1,-32,0,28), 13, soft)
+
+-- Custom courses can pick any accent, including the HUD background.
+-- Use the demo mint when the accent cannot contrast with the dark panel.
+local function channel(v)
+    return v &lt;= 0.04045 and v/12.92 or ((v+0.055)/1.055)^2.4
+end
+local function luminance(color)
+    return 0.2126*channel(color.R) + 0.7152*channel(color.G) + 0.0722*channel(color.B)
+end
+local minLuminance = 4.5*(luminance(ink)+0.05)-0.05
+local function render()
+    local lane = player:GetAttribute("RelayLane") or 1
+    local tint = network:GetAttribute("Tint" .. lane) or mint
+    if luminance(tint) &lt; minLuminance then tint = mint end
+    local gate = player:GetAttribute("Gate") or 0
+    local total = player:GetAttribute("RelayCount") or 1
+    local time = player:GetAttribute("RelayTime")
+    local start = player:GetAttribute("Started")
+    local delta = player:GetAttribute("RelayDelta")
+    local pb = player:GetAttribute("Best")
+    local state = player:GetAttribute("RelayStatus") or "Session only"
+    title.TextColor3, bar.BackgroundColor3 = tint, tint
+    title.Text = string.upper(courseTitle(lane)) .. "   /   " ..
+        (time and "FINISH" or string.format("GATE  %02d / %02d", gate, total))
+    bar.Size = UDim2.fromScale(math.clamp(gate/total,0,1),1)
+    clock.Text = time and string.format("%.3f s",time) or
+        start and string.format("%.2f s", math.max(0, workspace:GetServerTimeNow()-start)) or "Jump to START"
+    pace.TextColor3 = delta and delta &gt; 0 and gold or mint
+    pace.Text = ""
+    if delta then
+        pace.Text = math.abs(delta) &lt; 0.005 and "Even" or
+            string.format("%.2fs %s", math.abs(delta), delta &lt; 0 and "ahead" or "behind")
+    end
+    best.Text = (pb and string.format("Best %.3fs", pb) or "No best yet") ..
+        "  /  Falls " .. (player:GetAttribute("RelayFalls") or 0) .. "  /  " .. state
+    for i, row in ipairs(options) do
+        row.BackgroundColor3 = i == lane and tint or slate
+        row.TextColor3 = i == lane and ink or white
+        row.Text = courseTitle(i) .. (i == lane and "   (current)" or "")
+    end
+    local worldwide = network:GetAttribute("Global" .. lane)
+    local showGlobal = global and worldwide ~= nil
+    boardMode.Text = worldwide and (showGlobal and "Global top 5   /   Show server" or "Server top 5   /   Show global")
+        or "Server top 5"
+    boardMode.Interactable = worldwide ~= nil
+    board.Text = (showGlobal and worldwide or network:GetAttribute("Local" .. lane)) or "No finishes yet"
+    status.Text = "Session finishes  " .. (player:GetAttribute("RelayWins") or 0) .. "    /    " .. state
+end
+boardMode.Activated:Connect(function()
+    if not boardMode.Interactable then return end
+    global = not global
+    render()
+end)
+player.AttributeChanged:Connect(render)
+network.AttributeChanged:Connect(render)
+render()
+while gui.Parent do
+    local start = player:GetAttribute("Started")
+    if start and not player:GetAttribute("RelayTime") then
+        clock.Text = string.format("%.2f s", math.max(0, workspace:GetServerTimeNow()-start))
+    end
+    task.wait(0.05)
+end
+</ProtectedString></Properties></Item>
+</Item>
+</Item>
+</roblox>
+</script>
 <script id="logic">
 "use strict";
 const defaults=[
@@ -77,48 +1023,109 @@ function draft(input){
     !route.every(p=>list(p,2))||route[0][0]!==0||route[0][1]!==0)throw Error("Not an ObbyRelay draft.")
   return {title,id,accent,stride,width,depth,route}
 }
-function check(c){
-  const errors=[]
-  if(!/^[A-Za-z0-9][ A-Za-z0-9_-]{0,11}$/.test(c.title))errors.push("Use a name of 1 to 12 letters, digits, spaces, dashes or underscores. Start with a letter or digit.")
-  if(!/^[A-Za-z0-9_]{1,24}$/.test(c.id))errors.push("Use 1 to 24 letters, digits or underscores for the record ID.")
-  if(c.width<6||c.width>16||c.depth<6||c.depth>12)errors.push("Use width 6 to 16 and depth 6 to 12.")
+function readDraft(input){
+  if(input && Object.hasOwn(input,"courses")){
+    if(input.version!==1 || !Array.isArray(input.courses) || input.courses.length<1 || input.courses.length>3)
+      throw Error("Expected 1 to 3 courses in a version 1 project.")
+    return input.courses.map(draft)
+  }
+  return [draft(input)]
+}
+// Intersect both jumps with the absolute bounds. The outgoing jump
+// reverses the rise/drop constraints when solving for the current gate.
+function gateFit(c,i){
+  if(!i || c.width<6 || c.width>16)return null
+  const [px,py]=c.route[i-1], [x,y]=c.route[i]
+  let left=Math.max(-22,px-c.width),right=Math.min(22,px+c.width)
+  let low=Math.max(-8,py-5),high=Math.min(50,py+2)
+  if(c.route[i+1]){
+    const [nx,ny]=c.route[i+1]
+    left=Math.max(left,nx-c.width)
+    right=Math.min(right,nx+c.width)
+    low=Math.max(low,ny-2)
+    high=Math.min(high,ny+5)
+  }
+  if(left>right || low>high)return null
+  return {left,right,low,high,x:Math.max(left,Math.min(right,x)),y:Math.max(low,Math.min(high,y))}
+}
+function check(c,lane,errors){
+  const add=(field,message,gate=null)=>errors.push({lane,field,message,gate})
+  if(!/^[A-Za-z0-9][ A-Za-z0-9_-]{0,11}$/.test(c.title))add("title","Use a name of 1 to 12 letters, digits, spaces, dashes or underscores. Start with a letter or digit.")
+  if(!/^[A-Za-z0-9_]{1,24}$/.test(c.id))add("id","Use 1 to 24 letters, digits or underscores for the record ID.")
+  if(c.width<6||c.width>16)add("width","Use width 6 to 16.")
+  if(c.depth<6||c.depth>12)add("depth","Use depth 6 to 12.")
   const gap=c.stride-c.depth
-  if(gap<2||gap>6)errors.push("The gap is "+gap+" studs. Change stride or depth to get a gap of 2 to 6.")
+  if(gap<2||gap>6)add("stride","The gap is "+gap+" studs. Change stride or depth to get a gap of 2 to 6.")
   c.route.forEach(([x,y],i)=>{
     const name="Gate "+(i+1)
-    if(x< -22||x>22||y< -8||y>50)errors.push(name+" is outside the course limits.")
+    if(x< -22||x>22)add("x",name+" needs a side offset from -22 to 22.",i)
+    if(y< -8||y>50)add("y",name+" needs a height from -8 to 50.",i)
     if(!i)return
     const [px,py]=c.route[i-1]
-    if(Math.abs(x-px)>c.width)errors.push(name+" moves sideways by more than one platform width.")
-    if(y-py>2||y-py< -5)errors.push(name+" must rise at most 2 studs or drop at most 5.")
+    if(Math.abs(x-px)>c.width)add("x",name+" moves sideways by more than one platform width.",i)
+    if(y-py>2||y-py< -5)add("y",name+" must rise at most 2 studs or drop at most 5.",i)
+  })
+}
+function problems(courses){
+  const errors=[],ids=new Map()
+  courses.forEach((course,lane)=>{
+    check(course,lane,errors)
+    if(ids.has(course.id))errors.push({lane,field:"id",message:"Use a different record ID from course "+(ids.get(course.id)+1)+"."})
+    else ids.set(course.id,lane)
   })
   return errors
 }
+function appendDraft(existing,input){
+  const incoming=readDraft(input)
+  if(existing.length+incoming.length>3)return null
+  return existing.concat(incoming)
+}
 function moduleText(input){
-  const c=draft(input),errors=check(c)
-  if(errors.length)throw Error(errors[0])
+  const courses=readDraft(input),errors=problems(courses)
+  if(errors.length)throw Error(errors[0].message)
   return [
     "-- Generated in ObbyRelay Course Studio",
     "return {",
     "    saveRecords = false,",
+    "    racersPassThrough = true,",
     "    finishSeconds = 5,",
     "    courses = {",
+    ...courses.flatMap(c=>[
     "        {",
     '            id = "' + c.id + '", title = "' + c.title + '",',
     "            accent = {"+c.accent.join(", ")+"},",
     "            stride = "+c.stride+", width = "+c.width+", depth = "+c.depth+",",
     "            route = {",
     ...c.route.map(p=>"                {"+p.join(", ")+"},"),
-    "            },","        },","    },","}",""
+    "            },","        },"]),
+    "    },","}",""
   ].join("\n")
+}
+function placeText(input,template){
+  const parts=template.split("@@OBBYRELAY_COURSES@@")
+  if(parts.length!==2)throw Error("Missing or duplicate course slot. Rebuild Course Studio.")
+  const code=moduleText(input).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+  return parts[0]+code+parts[1]
 }
 </script>
 <script>
 const $=id=>document.getElementById(id)
 const clone=x=>JSON.parse(JSON.stringify(x))
-let c=clone(defaults[0]),selected=1,profile=false,historyStack=[],future=[]
-function snapshot(){return {course:clone(c),selected}}
+let courses=[clone(defaults[0])],active=0,c=courses[0],selected=1,profile=false,historyStack=[],future=[]
+function project(){return {version:1,courses}}
+function snapshot(){return {courses:clone(courses),active,selected}}
+function activate(i,gate=1){active=i;c=courses[active];selected=gate}
+// A pending local file read must not replace a later edit or import.
+let draftRevision=0
+function invalidateDraft(){
+  draftRevision++
+  $("draftStatus").textContent=""
+}
+document.addEventListener("input",e=>{
+  if(e.target.type!=="file")invalidateDraft()
+})
 function edit(change){
+  invalidateDraft()
   historyStack.push(snapshot())
   if(historyStack.length>100)historyStack.shift()
   future=[]
@@ -127,10 +1134,11 @@ function edit(change){
 }
 function restore(from,to){
   if(!from.length)return
+  invalidateDraft()
   to.push(snapshot())
   const state=from.pop()
-  c=state.course
-  selected=state.selected
+  courses=state.courses
+  activate(state.active,state.selected)
   render()
 }
 function select(i,focus=false){
@@ -177,7 +1185,11 @@ function draw(){
 }
 function render(){
   const [x,y]=c.route[selected]
-  const errors=check(c)
+  const errors=problems(courses)
+  $("lane").replaceChildren(...courses.map((item,i)=>new Option((i+1)+" / "+(item.title||"Untitled"),i,false,i===active)))
+  $("merge").disabled=$("append").disabled=courses.length===3
+  $("drop").disabled=courses.length===1
+  $("first").disabled=active===0
   const n=c.route.length
   $("preset").value=defaults.findIndex(item=>JSON.stringify(draft(item))===JSON.stringify(draft(c)))
   $("courseTitle").textContent=c.title||"Untitled"
@@ -194,11 +1206,17 @@ function render(){
   $("add").disabled=n===80
   $("undo").disabled=!historyStack.length
   $("redo").disabled=!future.length
-  $("gateHelp").textContent=selected?"Offsets are relative to START. Use whole studs.":"START is fixed at the origin."
+  const fit=gateFit(c,selected)
+  $("gateHelp").textContent=!selected?"START is fixed at the origin.":fit?
+    "Whole studs from START · Side "+fit.left+" to "+fit.right+" · Height "+fit.low+" to "+fit.high:
+    "No position fits. Check platform width and neighboring gates."
+  $("fit").hidden=!fit || (fit.x===x && fit.y===y)
+  if(fit)$("fit").textContent="Fit gate to side "+fit.x+", height "+fit.y
   $("gateBar").replaceChildren(...c.route.map((_,i)=>{
     const b=document.createElement("button")
     b.textContent=i+1
-    b.setAttribute("aria-label","Gate "+(i+1))
+    b.tabIndex=i===selected?0:-1
+    b.setAttribute("aria-label","Gate "+(i+1)+" of "+n+", side "+c.route[i][0]+", height "+c.route[i][1])
     b.setAttribute("aria-pressed",String(i===selected))
     b.onclick=()=>select(i,true)
     return b
@@ -208,14 +1226,39 @@ function render(){
   $("badge").textContent=errors.length?errors.length+" to fix":"Within limits"
   $("badge").classList.toggle("warn",!!errors.length)
   $("alert").classList.toggle("bad",!!errors.length)
-  $("alert").textContent=errors.length?errors.slice(0,3).join(" "):"The layout passes the course rules. Playtest every jump in Studio."
-  $("export").disabled=$("copy").disabled=!!errors.length
-  $("source").value=errors.length?"Fix the route checks before exporting.":moduleText(c)
+  const status=errors.length?errors.length+" issues. Select an issue to edit its field.":"All "+courses.length+" course"+(courses.length===1?"":"s")+" ready. Playtest every jump in Studio."
+  if($("alert").textContent!==status)$("alert").textContent=status
+  for(const input of document.querySelectorAll("input[aria-invalid]")){
+    input.removeAttribute("aria-invalid")
+    input.removeAttribute("aria-describedby")
+  }
+  $("issues").replaceChildren(...errors.map(({lane,field,gate,message},i)=>{
+    const li=document.createElement("li"),jump=document.createElement("button")
+    jump.id="issue-"+i
+    jump.textContent="Course "+(lane+1)+" / "+message
+    jump.onclick=()=>{
+      activate(lane,gate??(lane===active?selected:1))
+      render()
+      $(field).focus()
+    }
+    if(lane===active && (gate==null||gate===selected)){
+      $(field).setAttribute("aria-invalid","true")
+      const desc=$(field).getAttribute("aria-describedby")||""
+      $(field).setAttribute("aria-describedby",(desc+" "+jump.id).trim())
+    }
+    li.append(jump)
+    return li
+  }))
+  $("place").disabled=$("export").disabled=$("copy").disabled=!!errors.length
+  $("source").value=errors.length?"Fix the route checks before exporting.":moduleText(project())
   $("copy").textContent="Copy module"
   draw()
 }
 $("gateBar").onkeydown=e=>{
-  if(["ArrowLeft","ArrowRight"].includes(e.key)){
+  if(e.key==="Home" || e.key==="End"){
+    e.preventDefault()
+    select(e.key==="Home"?0:c.route.length-1,true)
+  }else if(["ArrowLeft","ArrowRight"].includes(e.key)){
     e.preventDefault()
     select(Math.max(0,Math.min(c.route.length-1,selected+(e.key==="ArrowRight"?1:-1))),true)
   }
@@ -225,9 +1268,30 @@ $("top").onclick=()=>{profile=false;render()}
 $("side").onclick=()=>{profile=true;render()}
 $("undo").onclick=()=>restore(historyStack,future)
 $("redo").onclick=()=>restore(future,historyStack)
+$("fit").onclick=()=>{
+  const fit=gateFit(c,selected)
+  if(!fit)return
+  edit(()=>{c.route[selected]=[fit.x,fit.y]})
+  $("gateBar").children[selected].focus()
+}
 $("add").onclick=()=>edit(()=>{c.route.splice(selected+1,0,[...c.route[selected]]);selected++})
 $("remove").onclick=()=>edit(()=>{c.route.splice(selected,1);selected=Math.min(selected,c.route.length-1)})
-$("preset").onchange=e=>{const index=Number(e.target.value);if(index>=0)edit(()=>{c=clone(defaults[index]);selected=1})}
+$("preset").onchange=e=>{const index=Number(e.target.value);if(index>=0)edit(()=>{courses[active]=clone(defaults[index]);activate(active)})}
+$("lane").onchange=e=>{activate(+e.target.value);render()}
+$("append").onclick=()=>edit(()=>{
+  const fresh=defaults.find(p=>courses.every(course=>course.id!==p.id))
+  courses.push(clone(fresh))
+  activate(courses.length-1)
+})
+$("first").onclick=()=>edit(()=>{
+  courses.splice(active,1)
+  courses.unshift(c)
+  activate(0,selected)
+})
+$("drop").onclick=()=>edit(()=>{
+  courses.splice(active,1)
+  activate(Math.min(active,courses.length-1))
+})
 for(const key of ["title","id","width","depth","stride","x","y","color"]){
   $(key).onchange=e=>{
     const input=e.target
@@ -247,21 +1311,50 @@ function download(name,data,type){
   link.click()
   setTimeout(()=>URL.revokeObjectURL(url),3000)
 }
-$("export").onclick=()=>download("Courses.luau",moduleText(c),"text/plain")
-$("save").onclick=()=>download("ObbyRelay-draft.json",JSON.stringify(c,null,2),"application/json")
-$("open").onclick=()=>$("upload").click()
-$("upload").onchange=async e=>{
-  const file=e.target.files[0]
-  if(!file)return
-  try{
-    if(file.size>32000)throw Error()
-    const data=draft(JSON.parse(await file.text()))
-    edit(()=>{c=data;selected=1})
-  }catch{alert("Choose a valid ObbyRelay draft under 32 KB. The current route is unchanged.")}
-  e.target.value=""
+$("place").onclick=()=>{
+  const xml=placeText(project(),$("place-template").textContent)
+  download("ObbyRelay.rbxlx",xml,"application/octet-stream")
+  $("feedback").textContent="Open ObbyRelay.rbxlx in Roblox Studio and press Play. Save a draft to edit this layout later."
 }
+$("export").onclick=()=>download("Courses.luau",moduleText(project()),"text/plain")
+$("save").onclick=()=>download("ObbyRelay-draft.json",JSON.stringify(courses.length===1?c:project(),null,2),"application/json")
+$("open").onclick=()=>$("upload").click()
+$("merge").onclick=()=>$("mergeFile").click()
+async function importDraft(input,append){
+  const file=input.files[0]
+  if(!file)return
+  input.value=""
+  const version=++draftRevision
+  const status=$("draftStatus")
+  status.classList.remove("bad")
+  status.textContent="Reading draft…"
+  try{
+    if(file.size>65536)throw Error()
+    const raw=await file.text()
+    if(version!==draftRevision)return
+    const data=JSON.parse(raw)
+    const next=append?appendDraft(courses,data):readDraft(data)
+    if(!next){
+      status.classList.add("bad")
+      status.textContent="This draft would exceed three courses. Remove a course or open the draft separately."
+      return
+    }
+    const index=append?courses.length:0
+    edit(()=>{courses=next;activate(index)})
+    const count=next.length-index
+    status.textContent=(append?"Appended ":"Opened ")+count+" course"+(count===1?"":"s")+
+      (problems(next).length?". Review Route checks before exporting.":". Undo restores the previous list.")
+    $("lane").focus()
+  }catch{
+    if(version!==draftRevision)return
+    status.classList.add("bad")
+    status.textContent="Choose a valid ObbyRelay JSON draft up to 64 KB. Your courses are unchanged."
+  }
+}
+$("upload").onchange=e=>importDraft(e.target,false)
+$("mergeFile").onchange=e=>importDraft(e.target,true)
 $("copy").onclick=async()=>{
-  try{await navigator.clipboard.writeText(moduleText(c));$("copy").textContent="Copied"}
+  try{await navigator.clipboard.writeText(moduleText(project()));$("copy").textContent="Copied"}
   catch{$("source").select();$("copy").textContent="Press Ctrl/Cmd + C"}
 }
 window.addEventListener("resize",draw)

@@ -48,8 +48,9 @@ function Storage:top(limit)
         local page = self.ordered:GetSortedAsync(true, limit):GetCurrentPage()
         local rows = {}
         for _, entry in ipairs(page) do
-            local id = tonumber(entry.key)
-            if id and entry.value > 0 then
+            local id = type(entry) == "table" and tonumber(entry.key)
+            if id and id > 0 and id % 1 == 0 and type(entry.value) == "number"
+                and entry.value > 0 and entry.value % 1 == 0 then
                 table.insert(rows, {id = id, time = entry.value / 1000})
             end
         end

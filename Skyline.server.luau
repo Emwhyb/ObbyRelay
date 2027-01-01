@@ -50,15 +50,22 @@ local function localBoard(lane)
 end
 
 local function globalBoard(lane, store)
+    -- Keep only this lane's last completed snapshot. Never overwrite
+    -- it with an outage message, even after repeated failed refreshes.
+    local last
     while not closing do
         local ok, rows = store:top(5)
+        if closing then return end
         if ok then
             for _, row in ipairs(rows) do
                 local found, name = pcall(function() return Players:GetNameFromUserIdAsync(row.id) end)
+                if closing then return end
                 row.name = found and name or "Racer"
             end
+            last = formatBoard(rows)
         end
-        network:SetAttribute("Global" .. lane, ok and formatBoard(rows) or "Temporarily unavailable")
+        local display = ok and last or (last and "Last known results\n" .. last) or "Temporarily unavailable"
+        network:SetAttribute("Global" .. lane, display)
         task.wait(90)
     end
 end
@@ -80,48 +87,131 @@ local function sync(player, session)
     player:SetAttribute("Message", run.time and "Finish" or run.start and "Racing" or "Jump to START")
 end
 
-local function load(player, session)
-    local lane, run = session.lane, session:current()
-    local store = stores[lane]
-    if run.loaded or not store or player.UserId <= 0 then return end
-    run.loaded = true
-    run.status = "Loading"
+-- Index retries are separate from record saves. A slow retry must never
+-- report on, or replace, a newer record. The ordered store also keeps min.
+local function repair(player, session, lane)
+    local run = session.runs[lane]
+    local pending = run.pendingIndex
+    if not pending or pending.busy or closing then return end
+    pending.busy = true
+    saving += 1
     task.spawn(function()
-        local ok, saved = store:read(player.UserId, run.count)
-        if sessions[player] ~= session then return end
-        if ok and saved then Records.apply(run, saved) end
-        if run.status == "Loading" then run.status = ok and "Online" or "Load failed" end
-        localBoard(lane)
-        sync(player, session)
-        -- Repair an interrupted leaderboard write when the record is loaded again.
-        if ok and saved then store:index(player.UserId, saved) end
+        local ok, indexed = pcall(function()
+            return stores[lane]:index(player.UserId, pending.record)
+        end)
+        saving -= 1
+        if sessions[player] ~= session or run.pendingIndex ~= pending then return end
+        pending.busy = false
+        if ok and indexed then
+            run.pendingIndex = nil
+            run.status = pending.success
+        else
+            run.status = "Board delayed"
+        end
+        if session.lane == lane then sync(player, session) end
     end)
 end
 
-local function save(player, session)
+-- An account may reconnect to this server while a prior write is in flight.
+-- Only the confirmed record crosses sessions. Wins, revisions, save tickets
+-- and current race state always belong to the new Player.
+local function confirmedAfterLeave(id, lane, saved, indexed)
+    for player, session in pairs(sessions) do
+        if player.UserId == id then
+            local run = session.runs[lane]
+            if not Records.valid(saved, run.count) then return end
+            -- nil means unvisited. A failed read (false) is complete,
+            -- so display the confirmed result while keeping read retry enabled.
+            if run.loaded == nil or run.reading then
+                if not run.confirmed or saved.time < run.confirmed.time then
+                    run.confirmed = saved
+                end
+            elseif Records.apply(run, saved) then
+                if indexed and run.pendingIndex then
+                    -- A repair for the slower snapshot can still be in flight.
+                    run.pendingIndex = nil
+                    run.status = "Online"
+                elseif not indexed and run.loaded and not run.retryBest and run.status ~= "Saving" then
+                    run.pendingIndex = {record = saved, success = "Online"}
+                    repair(player, session, lane)
+                end
+                localBoard(lane)
+                if session.lane == lane then sync(player, session) end
+            end
+            return
+        end
+    end
+end
+
+local function load(player, session)
     local lane, run = session.lane, session:current()
+    local store = stores[lane]
+    if run.loaded or run.reading or run.status == "Saving" or not store or player.UserId <= 0 then return end
+    -- The HUD status belongs to the outstanding write if there is one.
+    -- Track read progress independently so a failed read stays retryable.
+    run.reading = true
+    if not run.retryBest then run.status = "Loading" end
+    task.spawn(function()
+        local ok, saved = store:read(player.UserId, run.count)
+        if sessions[player] ~= session then return end
+        run.reading = false
+        run.loaded = run.loaded or ok
+        if run.confirmed then
+            saved = Records.merge(saved, run.confirmed, run.count)
+            run.confirmed = nil
+        end
+        if saved then Records.apply(run, saved) end
+        -- A faster or equal durable result supersedes the failed write.
+        if run.retryBest and ok and saved and saved.time <= run.best then
+            run.retryBest = false
+            run.status = "Loading"
+        end
+        if run.status == "Loading" then
+            run.status = ok and "Online" or "Load failed"
+            if ok and saved then
+                run.pendingIndex = {record = saved, success = "Online"}
+                repair(player, session, lane)
+            end
+        end
+        localBoard(lane)
+        if session.lane == lane then sync(player, session) end
+    end)
+end
+
+local function save(player, session, lane)
+    local run = session.runs[lane]
     local store = stores[lane]
     if not store or player.UserId <= 0 then return end
     local record = Records.snapshot(run)
     local id = player.UserId
     run.ticket = (run.ticket or 0) + 1
     local ticket = run.ticket
+    run.pendingIndex = nil
     run.status = "Saving"
+    run.retryBest = false
     saving += 1
     task.spawn(function()
         local ok, saved, indexed = pcall(function() return store:save(id, run.count, record) end)
         saving -= 1
-        if sessions[player] ~= session then return end
+        if sessions[player] ~= session then
+            if ok and saved then confirmedAfterLeave(id, lane, saved, indexed) end
+            return
+        end
         if ok and saved then Records.apply(run, saved) end
         if run.ticket == ticket then
             if not ok or not saved then
                 run.status = "Save failed"
+                run.retryBest = true
             else
+                -- UpdateAsync returned the merged record, so no initial
+                -- read is needed even if an earlier request timed out.
+                run.loaded = true
                 run.status = indexed and "Saved" or "Board delayed"
+                if not indexed then run.pendingIndex = {record = saved, success = "Saved"} end
             end
         end
         localBoard(lane)
-        sync(player, session)
+        if session.lane == lane then sync(player, session) end
     end)
 end
 
@@ -153,10 +243,16 @@ local function contact(lane, gate, hit)
     if not result then return end
     if result == "finish" then
         local revision = session.revision
-        if improved then save(player, session) end
+        -- Retry a failed best on the next finish, even when that lap was slower.
+        -- save() snapshots the best splits, never the most recent lap.
+        if improved or session:current().retryBest then
+            save(player, session, lane)
+        else
+            repair(player, session, lane)
+        end
         localBoard(lane)
         task.delay(config.finishSeconds, function()
-            if sessions[player] == session and session:expire(revision) then
+            if not closing and sessions[player] == session and session:expire(revision) then
                 sync(player, session)
                 place(player, session, player.Character)
             end
@@ -166,11 +262,31 @@ local function contact(lane, gate, hit)
 end
 
 lanes = World.build(config, Layout, contact)
+if game:GetService("RunService"):IsStudio() then
+    local total = World.check(config, Layout, lanes)
+    print(string.format("[ObbyRelay] Geometry OK: %d courses, %d gates. Record saving: %s",
+        #config.courses, total, config.saveRecords and "requested" or "off"))
+end
 for lane = 1, #config.courses do
     localBoard(lane)
     if stores[lane] then
         network:SetAttribute("Global" .. lane, "Loading leaderboard")
         task.spawn(globalBoard, lane, stores[lane])
+    end
+end
+
+-- Reserve one group in this demo only. Never reconfigure an existing
+-- group or override body parts assigned by another controller.
+local racerGroup = "ObbyRelayRacers"
+local passThrough = false
+if config.racersPassThrough then
+    passThrough = pcall(function()
+        assert(not workspace:IsCollisionGroupRegistered(racerGroup))
+        workspace:RegisterCollisionGroup(racerGroup)
+        workspace:CollisionGroupSetCollidable(racerGroup, racerGroup, false)
+    end)
+    if not passThrough then
+        warn("[ObbyRelay] Racer group unavailable. Keeping normal collisions.")
     end
 end
 
@@ -186,6 +302,17 @@ local function join(player)
     load(player, session)
     sync(player, session)
     local function spawn(character)
+        if sessions[player] ~= session or character ~= player.Character then return end
+        if passThrough then
+            local function assign(part)
+                if sessions[player] == session and player.Character == character and part.Parent == character
+                    and part:IsA("BasePart") and part.CollisionGroup == "Default" then
+                    part.CollisionGroup = racerGroup
+                end
+            end
+            character.ChildAdded:Connect(assign)
+            for _, part in ipairs(character:GetChildren()) do assign(part) end
+        end
         if character:WaitForChild("HumanoidRootPart", 8) then place(player, session, character) end
     end
     player.CharacterAdded:Connect(spawn)
@@ -200,8 +327,18 @@ action.OnServerEvent:Connect(function(player, kind, index)
     sync(player, session)
     place(player, session, player.Character)
 end)
+-- One final bounded save per previously failed course. A pending save
+-- already owns its snapshot and is counted by BindToClose.
+local function flushFailed(player, session)
+    for lane, run in ipairs(session.runs) do
+        if run.retryBest then save(player, session, lane) end
+    end
+end
 Players.PlayerRemoving:Connect(function(player)
+    local session = sessions[player]
+    if not session then return end
     sessions[player] = nil
+    if not closing then flushFailed(player, session) end
     for lane = 1, #config.courses do localBoard(lane) end
 end)
 Players.PlayerAdded:Connect(join)
@@ -211,6 +348,7 @@ network.Parent = Shared
 game:BindToClose(function()
     closing = true
     local deadline = os.clock() + 20
+    for player, session in pairs(sessions) do flushFailed(player, session) end
     while saving > 0 and os.clock() < deadline do task.wait(0.1) end
 end)
 

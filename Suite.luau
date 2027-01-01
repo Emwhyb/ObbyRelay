@@ -119,6 +119,15 @@ ordered.data["42"] = 2500
 adapter:save(42,3,saved)
 local success, top = adapter:top(5)
 assert(success and top[1].id == 42 and top[1].time == 2.5)
+-- Invalid rows must not hide the valid records on the same page.
+function ordered:GetSortedAsync()
+    return {GetCurrentPage=function() return {
+        {key="0",value=1}, {key="2",value="bad"}, {key="3",value=-1},
+        {key="4.5",value=2}, {key="5",value=2500},
+    } end}
+end
+local readable, validRows = adapter:top(5)
+assert(readable and #validRows == 1 and validRows[1].id == 5 and validRows[1].time == 2.5)
 main.failures = 3
 assert(not adapter:read(42,3))
 main.data["42"] = {version=999}

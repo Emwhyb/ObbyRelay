@@ -89,4 +89,40 @@ function World.build(config, layout, touched)
     return lanes
 end
 
+-- Check the actual generated instances in Studio, not just the input data.
+local function matches(v, x, y, z)
+    return math.abs(v.X-x) < 0.01 and math.abs(v.Y-y) < 0.01 and math.abs(v.Z-z) < 0.01
+end
+
+function World.check(config, layout, lanes)
+    local count = 0
+    for lane, course in ipairs(config.courses) do
+        local gates = lanes[lane]
+        local spawn = gates and gates[0]
+        assert(spawn and spawn.ClassName == "SpawnLocation" and spawn.Enabled and
+            spawn.Neutral and spawn.Anchored and spawn.CanCollide, course.id .. ": unusable lobby spawn")
+        local folder = spawn.Parent
+        assert(folder and folder.Name == course.id and folder.Parent and
+            folder.Parent.Name == "ObbyRelay" and folder.Parent.Parent == workspace,
+            course.id .. ": detached course")
+        local sx, sy, sz = layout.position(course, lane, 1)
+        assert(matches(spawn.Size, 18, 1, 16) and
+            matches(spawn.Position, sx, sy, sz + course.depth/2 + 11),
+            course.id .. ": incorrect lobby size or position")
+        for i = 1, #course.route do
+            local pad = gates[i]
+            local label = course.id .. " gate " .. i
+            assert(pad and pad.Parent == spawn.Parent and pad.Anchored and
+                pad.CanTouch and pad.CanCollide, label .. ": missing or inactive pad")
+            assert(pad:GetAttribute("GateIndex") == i and pad:GetAttribute("CourseId") == course.id,
+                label .. ": incorrect checkpoint identity")
+            local x, y, z = layout.position(course, lane, i)
+            assert(matches(pad.Size, course.width, 1, course.depth), label .. ": unexpected size")
+            assert(matches(pad.Position, x, y, z), label .. ": unexpected position")
+            count += 1
+        end
+    end
+    return count
+end
+
 return World
