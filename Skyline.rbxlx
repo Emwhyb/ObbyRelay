@@ -43,145 +43,700 @@ end
 
 return Relay
 </ProtectedString></Properties></Item>
-<Item class="Script" referent="RBXSkyline"><Properties><string name="Name">Skyline</string><ProtectedString name="Source">-- Put this Script and the Relay ModuleScript together in ServerScriptService.
-local Players = game:GetService("Players")
-local Relay = require(script.Parent.Relay)
-local runs, gates = {}, {}
-local route = {0, 4, 0, -5, -2, 4, 6, 1, -4, 0}
-local total = #route
-local world = Instance.new("Folder")
-world.Name = "Skyline"
-world.Parent = workspace
-local mint = Color3.fromRGB(60, 245, 201)
-local gold = Color3.fromRGB(255, 183, 71)
-local ink = Color3.fromRGB(24, 32, 59)
+<Item class="ModuleScript" referent="RBXCourses"><Properties><string name="Name">Courses</string><ProtectedString name="Source">-- Rebuild Skyline.rbxlx after changing this module outside Studio.
+-- Each point is {sideways offset, height offset} in studs from START.
+-- Keep the first point at {0,0}. Change id when a layout changes.
+return {
+    saveRecords = false,
+    finishSeconds = 5,
+    courses = {
+        {
+            id = "skyline_1", title = "Skyline", accent = {58, 235, 201},
+            stride = 12, width = 9, depth = 8,
+            route = {{0,0}, {4,0}, {0,0}, {-5,0}, {-2,0}, {4,0}, {6,0}, {1,0}, {-4,0}, {0,0}},
+        },
+        {
+            id = "drift_1", title = "Drift", accent = {255, 194, 101},
+            stride = 11, width = 11, depth = 9,
+            route = {{0,0}, {-2,0}, {-4,1}, {-2,1}, {2,0}, {4,0}, {2,0}, {0,0}},
+        },
+        {
+            id = "summit_1", title = "Summit", accent = {196, 166, 255},
+            stride = 12, width = 8, depth = 8,
+            route = {{0,0}, {3,1}, {6,2}, {2,3}, {-3,4}, {-6,5}, {-2,6}, {3,7},
+                {6,8}, {2,9}, {-3,10}, {-5,11}, {0,12}, {3,13}},
+        },
+    },
+}
+</ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXLayout"><Properties><string name="Name">Layout</string><ProtectedString name="Source">-- Fail at startup with a clear message instead of building a broken course.
+local Layout = {}
 
-local function block(kind, name, size, pos, color)
-    local p = Instance.new(kind)
-    p.Name, p.Size, p.Position = name, size, pos
-    p.Anchored, p.Color, p.Material = true, color, Enum.Material.SmoothPlastic
-    p.Parent = world
-    return p
+local function within(n, low, high)
+    return type(n) == "number" and n &gt;= low and n &lt;= high
 end
 
-local spawnPad = block("SpawnLocation", "Lobby", Vector3.new(16, 1, 16), Vector3.new(0, 60, 15), ink)
-spawnPad.Neutral = true
-spawnPad.Duration = 0
-
-local function racer(hit)
-    local avatar = hit.Parent
-    if not avatar then return end
-    local player = Players:GetPlayerFromCharacter(avatar)
-    local human = avatar:FindFirstChildOfClass("Humanoid")
-    if player and player.Character == avatar and human and human.Health &gt; 0 then
-        return player, runs[player]
+function Layout.validate(config)
+    assert(type(config.saveRecords) == "boolean", "saveRecords must be boolean")
+    assert(within(config.finishSeconds, 2, 30), "finishSeconds must be 2 to 30")
+    assert(#config.courses &gt;= 1 and #config.courses &lt;= 3, "Choose one to three courses")
+    local ids = {}
+    for i, course in ipairs(config.courses) do
+        local id = course.id
+        assert(type(id) == "string" and id:match("^[%w_]+$") and #id &lt;= 24 and not ids[id],
+            "Use unique course ids of 1 to 24 letters, digits or underscores")
+        ids[id] = true
+        assert(type(course.title) == "string" and #course.title &gt; 0 and #course.title &lt;= 12, id .. " title")
+        assert(#course.accent == 3, id .. " needs RGB")
+        for _, channel in ipairs(course.accent) do assert(within(channel, 0, 255), id .. " RGB") end
+        assert(within(course.width, 6, 16) and within(course.depth, 6, 12), id .. " pad size")
+        assert(within(course.stride, course.depth + 2, course.depth + 6), id .. " gap must be 2 to 6 studs")
+        assert(#course.route &gt;= 2 and #course.route &lt;= 80, id .. " needs 2 to 80 gates")
+        local last = {0, 0}
+        for j, point in ipairs(course.route) do
+            local label = id .. " gate " .. j
+            assert(j &gt; 1 or (point[1] == 0 and point[2] == 0), label .. " must be {0,0}")
+            assert(within(point[1], -22, 22) and within(point[2], -8, 50), label .. " out of range")
+            assert(math.abs(point[1] - last[1]) &lt;= course.width and
+                within(point[2] - last[2], -5, 2), label .. " jump too large")
+            last = point
+        end
     end
 end
 
-local function place(player, character)
-    local run = runs[player]
-    if not run or character ~= player.Character then return end
-    local pad = gates[run.gate] or spawnPad
-    character:PivotTo(pad.CFrame + Vector3.new(0, 4, 0))
-    local root = character:FindFirstChild("HumanoidRootPart")
-    if root then root.AssemblyLinearVelocity = Vector3.zero end
+function Layout.position(course, lane, index)
+    local point = course.route[index]
+    return (lane - 1) * 80 + point[1], 60 + point[2], -(index - 1) * course.stride
 end
 
-local function update(player, run, message)
-    player:SetAttribute("Gate", run.gate)
-    player:SetAttribute("Best", run.best)
-    player:SetAttribute("Message", message)
-    player:SetAttribute("Started", run.start)
-    player:SetAttribute("RelayFinished", run.time ~= nil)
-    player:SetAttribute("RelayDelta", run.delta)
+return Layout
+</ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXRecords"><Properties><string name="Name">Records</string><ProtectedString name="Source">-- Pure helpers shared by storage and the race controller. Times are in seconds.
+local Records = {}
+
+function Records.valid(record, count)
+    if type(record) ~= "table" or record.version ~= 1 or type(record.splits) ~= "table" then
+        return false
+    end
+    local splits = record.splits
+    if #splits ~= count or splits[1] ~= 0 then return false end
+    for i = 2, count do
+        local n = splits[i]
+        if type(n) ~= "number" or not (n &gt;= splits[i - 1] and n &lt; math.huge) then return false end
+    end
+    return record.time == splits[count] and record.time &gt; 0
 end
 
-for i, x in ipairs(route) do
-    local pos = Vector3.new(x, 60, -(i - 1) * 12)
-    local color = i == total and gold or mint
-    local pad = block("Part", "Gate" .. i, Vector3.new(9, 1, 8), pos, ink)
-    gates[i] = pad
-    local stripe = block("Part", "Edge", Vector3.new(9, 0.14, 0.45), pos + Vector3.new(0, 0.5, -3.7), color)
-    stripe.CanCollide, stripe.CanTouch, stripe.Material = false, false, Enum.Material.Neon
-    local sign = Instance.new("BillboardGui")
-    sign.Size, sign.StudsOffset = UDim2.fromOffset(108, 34), Vector3.new(0, 4, 0)
-    sign.MaxDistance, sign.Parent = 43, pad
-    local label = Instance.new("TextLabel")
-    label.Size, label.BackgroundTransparency = UDim2.fromScale(1, 1), 1
-    label.Text = i == 1 and "START" or i == total and "FINISH" or tostring(i)
-    label.TextColor3, label.TextStrokeTransparency = color, 0.2
-    label.Font, label.TextSize, label.Parent = Enum.Font.GothamBold, 21, sign
+function Records.snapshot(run)
+    return {version = 1, time = run.best, splits = table.clone(run.bestSplits)}
+end
 
-    pad.Touched:Connect(function(hit)
-        local player, run = racer(hit)
-        if not run then return end
-        local result = run:touch(i, workspace:GetServerTimeNow())
-        if not result then return end
-        if result == "finish" then
-            update(player, run, string.format("Finish  %.2fs", run.time))
-            task.delay(4, function()
-                if runs[player] ~= run then return end
-                run:reset()
-                update(player, run, "Jump to START")
-                if player.Character then place(player, player.Character) end
-            end)
-        else
-            update(player, run, string.format("Gate  %02d / %02d", i, total))
-        end
+-- Never overwrite an unrecognized record, including data from a newer schema.
+function Records.merge(old, candidate, count)
+    assert(Records.valid(candidate, count), "Invalid new race record")
+    if old == nil then return candidate end
+    assert(Records.valid(old, count), "Incompatible existing race record")
+    if candidate.time &lt; old.time then return candidate end
+    return old
+end
+
+function Records.apply(run, record)
+    if not Records.valid(record, run.count) then return false end
+    if run.best and run.best &lt;= record.time then return false end
+    run.best = record.time
+    run.bestSplits = table.clone(record.splits)
+    if run.gate &gt; 1 then run.delta = run.splits[run.gate] - run.bestSplits[run.gate] end
+    return true
+end
+
+function Records.milliseconds(seconds)
+    return math.max(1, math.floor(seconds * 1000 + 0.5))
+end
+
+function Records.rank(rows, limit)
+    local result = table.clone(rows)
+    table.sort(result, function(a, b)
+        if a.time == b.time then return a.id &lt; b.id end
+        return a.time &lt; b.time
+    end)
+    while #result &gt; limit do table.remove(result) end
+    return result
+end
+
+return Records
+</ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXStorage"><Properties><string name="Name">Storage</string><ProtectedString name="Source">-- Inject stores and a sleep callback so failures are testable without Roblox.
+local Storage = {}
+Storage.__index = Storage
+
+function Storage.new(records, store, ordered, sleep)
+    return setmetatable({records = records, store = store, ordered = ordered, sleep = sleep}, Storage)
+end
+
+function Storage:attempt(operation)
+    for attempt = 1, 3 do
+        local ok, result = pcall(operation)
+        if ok then return true, result end
+        if attempt &lt; 3 then self.sleep(2 ^ (attempt - 1)) end
+    end
+    return false, nil
+end
+
+function Storage:read(id, count)
+    local ok, record = self:attempt(function() return self.store:GetAsync(tostring(id)) end)
+    if not ok or (record ~= nil and not self.records.valid(record, count)) then return false, nil end
+    return true, record
+end
+
+function Storage:index(id, record)
+    local ms = self.records.milliseconds(record.time)
+    return self:attempt(function()
+        return self.ordered:UpdateAsync(tostring(id), function(old)
+            if old == nil then return ms end
+            return math.min(ms, old)
+        end)
     end)
 end
 
-local floor = block("Part", "Return", Vector3.new(350, 4, 400), Vector3.new(0, 38, -50), mint)
-floor.Transparency = 1
-floor.CanCollide = false
-floor.Touched:Connect(function(hit)
-    local player, run = racer(hit)
-    if run and hit.Position.Y &lt; 45 then place(player, player.Character) end
-end)
+function Storage:save(id, count, candidate)
+    if not self.records.valid(candidate, count) then return nil, false end
+    local ok, saved = self:attempt(function()
+        return self.store:UpdateAsync(tostring(id), function(old)
+            return self.records.merge(old, candidate, count)
+        end)
+    end)
+    if not ok or not self.records.valid(saved, count) then return nil, false end
+    local indexed = self:index(id, saved)
+    return saved, indexed
+end
+
+function Storage:top(limit)
+    return self:attempt(function()
+        local page = self.ordered:GetSortedAsync(true, limit):GetCurrentPage()
+        local rows = {}
+        for _, entry in ipairs(page) do
+            local id = tonumber(entry.key)
+            if id and entry.value &gt; 0 then
+                table.insert(rows, {id = id, time = entry.value / 1000})
+            end
+        end
+        return rows
+    end)
+end
+
+return Storage
+</ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXSession"><Properties><string name="Name">Session</string><ProtectedString name="Source">-- Stateful decisions live here. The Roblox server supplies all times and touches.
+local Session = {}
+Session.__index = Session
+
+function Session.new(relay, config)
+    local self = setmetatable({lane = 1, revision = 0, nextAction = 0,
+        runs = {}, falls = 0, config = config}, Session)
+    for index, course in ipairs(config.courses) do
+        self.runs[index] = relay.new(#course.route)
+    end
+    return self
+end
+
+function Session:current()
+    return self.runs[self.lane]
+end
+
+function Session:restart(lane)
+    self:current():reset()
+    self.lane = lane
+    self.falls = 0
+    self.revision += 1
+end
+
+-- Only intentional actions reset progress. The client cannot set a gate or time.
+function Session:action(action, value, now)
+    if now &lt; self.nextAction then return false end
+    local lane = self.lane
+    if action == "course" then
+        if type(value) ~= "number" or value % 1 ~= 0 or not self.runs[value] or lane == value then
+            return false
+        end
+        lane = value
+    elseif action ~= "restart" then
+        return false
+    end
+    self.nextAction = now + 0.75
+    self:restart(lane)
+    return true
+end
+
+function Session:touch(lane, gate, now)
+    if lane ~= self.lane then return false end
+    local run = self:current()
+    local old = run.best
+    local result = run:touch(gate, now)
+    return result, result == "finish" and old ~= run.best
+end
+
+function Session:expire(revision)
+    if revision ~= self.revision or not self:current().time then return false end
+    self:restart(self.lane)
+    return true
+end
+
+return Session
+</ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXWorld"><Properties><string name="Name">World</string><ProtectedString name="Source">-- Geometry is generated on the server. Decorative parts never trigger checkpoints.
+local World = {}
+local ink = Color3.fromRGB(26, 34, 55)
+local slate = Color3.fromRGB(62, 77, 106)
+local white = Color3.fromRGB(236, 244, 255)
+local gold = Color3.fromRGB(255, 201, 82)
+
+local function part(parent, name, position, size, color, solid, class)
+    local p = Instance.new(class or "Part")
+    p.Name, p.Anchored, p.Size, p.Position = name, true, size, position
+    p.CanCollide, p.CanTouch, p.CanQuery = solid == true, solid == true, solid == true
+    p.Material, p.Color = Enum.Material.SmoothPlastic, color
+    p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+    p.Parent = parent
+    return p
+end
+
+local function light(parent, pos, size, tint)
+    local p = part(parent, "Inlay", pos, size, tint)
+    p.Material = Enum.Material.Neon
+    p.CastShadow = false
+    return p
+end
+
+local function flag(pad, title, tint, height)
+    local sign = Instance.new("BillboardGui")
+    sign.Size, sign.StudsOffset = UDim2.fromOffset(120, 30), Vector3.new(0, height, 0)
+    sign.MaxDistance, sign.Parent = 35, pad
+    local label = Instance.new("TextLabel")
+    label.Size, label.BackgroundTransparency = UDim2.fromScale(1, 1), 0.1
+    label.Text, label.BackgroundColor3, label.TextColor3 = title, ink, tint
+    label.Font, label.TextSize, label.Parent = Enum.Font.GothamBold, 16, sign
+    Instance.new("UICorner", label).CornerRadius = UDim.new(0, 8)
+end
+
+local function arch(parent, pos, width, tint)
+    for _, side in ipairs({-1, 1}) do
+        local post = pos + Vector3.new(side * (width / 2 + 0.35), 4.2, 0)
+        part(parent, "Arch", post, Vector3.new(0.7, 9, 1), ink)
+        light(parent, post + Vector3.new(0, 0, 0.52), Vector3.new(0.23, 8, 0.06), tint)
+    end
+    light(parent, pos + Vector3.new(0, 8.8, 0), Vector3.new(width + 1.4, 0.35, 1), tint)
+end
+
+function World.build(config, layout, touched)
+    local root = Instance.new("Folder")
+    root.Name, root.Parent = "ObbyRelay", workspace
+    local lanes = {}
+    for i, course in ipairs(config.courses) do
+        local lane = Instance.new("Folder")
+        lane.Name, lane.Parent = course.id, root
+        local color = Color3.fromRGB(table.unpack(course.accent))
+        local start = Vector3.new(layout.position(course, i, 1))
+        local lobby = part(lane, "Lobby", start + Vector3.new(0, 0, course.depth/2 + 11),
+            Vector3.new(18, 1, 16), ink, true, "SpawnLocation")
+        lobby.Neutral, lobby.Duration = true, 0
+        light(lane, lobby.Position + Vector3.new(0, 0.52, -7.7), Vector3.new(17, 0.05, 0.45), color)
+        local gates = {[0] = lobby}
+        lanes[i] = gates
+        for j = 1, #course.route do
+            local pos = Vector3.new(layout.position(course, i, j))
+            local width, depth = course.width, course.depth
+            local finish = j == #course.route
+            local tint = finish and gold or color
+            local pad = part(lane, "Gate" .. j, pos, Vector3.new(width, 1, depth), ink, true)
+            gates[j] = pad
+            pad:SetAttribute("GateIndex", j)
+            pad:SetAttribute("CourseId", course.id)
+            part(lane, "Base", pos - Vector3.new(0, 1, 0), Vector3.new(width-1, 1, depth-1), slate)
+            light(lane, pos + Vector3.new(0, 0.52, -depth/2+0.3), Vector3.new(width-0.5, 0.05, 0.38), tint)
+            light(lane, pos + Vector3.new(0, -0.1, depth/2+0.02), Vector3.new(width-1, 0.32, 0.05), tint)
+            for _, side in ipairs({-1, 1}) do
+                local arrow = light(lane, pos + Vector3.new(0.56*side, 0.52, 0), Vector3.new(0.32, 0.05, 1.7), white)
+                arrow.Orientation = Vector3.new(0, 45*side, 0)
+            end
+            if finish or j == 1 then arch(lane, pos, width, tint) end
+            flag(pad, finish and "FINISH" or j == 1 and "START" or string.format("%02d", j), tint,
+                (finish or j == 1) and 7 or 3.5)
+            pad.Touched:Connect(function(hit) touched(i, j, hit) end)
+
+            -- Decorative skyline stays outside the racing lane.
+            local side = j % 2 == 0 and 1 or -1
+            local h = 22 + (j*17 + i*3) % 47
+            local center = Vector3.new(start.X + side*32, h/2-4, pos.Z)
+            part(lane, "Tower", center, Vector3.new(8, h, 9), slate)
+            light(lane, center + Vector3.new(0, h/2, 0), Vector3.new(8.1, 0.35, 9.1), color)
+        end
+    end
+    return lanes
+end
+
+return World
+</ProtectedString></Properties></Item>
+<Item class="Script" referent="RBXSkyline"><Properties><string name="Name">Skyline</string><ProtectedString name="Source">local Players = game:GetService("Players")
+local Shared = game:GetService("ReplicatedStorage")
+local Data = game:GetService("DataStoreService")
+local config = require(script.Parent.Courses)
+local Layout = require(script.Parent.Layout)
+local Relay = require(script.Parent.Relay)
+local Session = require(script.Parent.Session)
+local World = require(script.Parent.World)
+local Records = require(script.Parent.Records)
+local Storage = require(script.Parent.Storage)
+Layout.validate(config)
+
+local sessions, lanes, stores = {}, {}, {}
+local network = Instance.new("Folder")
+network.Name = "ObbyRelay"
+network:SetAttribute("Count", #config.courses)
+local action = Instance.new("RemoteEvent")
+action.Name, action.Parent = "Action", network
+local saving, closing = 0, false
+
+for index, course in ipairs(config.courses) do
+    network:SetAttribute("Title" .. index, course.title)
+    network:SetAttribute("Tint" .. index, Color3.fromRGB(table.unpack(course.accent)))
+    if config.saveRecords then
+        local ok, adapter = pcall(function()
+            return Storage.new(Records, Data:GetDataStore("RelayTimes_v1", course.id),
+                Data:GetOrderedDataStore("RelayBoard_v1", course.id), task.wait)
+        end)
+        if ok then stores[index] = adapter else warn("Records unavailable for " .. course.id) end
+    end
+end
+
+local function formatBoard(rows)
+    local lines = {}
+    for rank, row in ipairs(rows) do
+        lines[rank] = string.format("%d.  %s    %.3fs", rank, row.name, row.time)
+    end
+    return #lines == 0 and "No finishes yet" or table.concat(lines, "\n")
+end
+
+local function localBoard(lane)
+    local rows = {}
+    for player, session in pairs(sessions) do
+        local run = session.runs[lane]
+        if run.best then
+            table.insert(rows, {id = player.UserId, name = player.Name, time = run.best})
+        end
+    end
+    network:SetAttribute("Local" .. lane, formatBoard(Records.rank(rows, 5)))
+end
+
+local function globalBoard(lane, store)
+    while not closing do
+        local ok, rows = store:top(5)
+        if ok then
+            for _, row in ipairs(rows) do
+                local found, name = pcall(function() return Players:GetNameFromUserIdAsync(row.id) end)
+                row.name = found and name or "Racer"
+            end
+        end
+        network:SetAttribute("Global" .. lane, ok and formatBoard(rows) or "Temporarily unavailable")
+        task.wait(90)
+    end
+end
+
+local function sync(player, session)
+    if sessions[player] ~= session then return end
+    local run = session:current()
+    player:SetAttribute("RelayLane", session.lane)
+    player:SetAttribute("RelayCount", run.count)
+    player:SetAttribute("Gate", run.gate)
+    player:SetAttribute("Best", run.best)
+    player:SetAttribute("Started", run.start)
+    player:SetAttribute("RelayTime", run.time)
+    player:SetAttribute("RelayFinished", run.time ~= nil)
+    player:SetAttribute("RelayDelta", run.delta)
+    player:SetAttribute("RelayWins", run.wins)
+    player:SetAttribute("RelayFalls", session.falls)
+    player:SetAttribute("RelayStatus", run.status)
+    player:SetAttribute("Message", run.time and "Finish" or run.start and "Racing" or "Jump to START")
+end
+
+local function load(player, session)
+    local lane, run = session.lane, session:current()
+    local store = stores[lane]
+    if run.loaded or not store or player.UserId &lt;= 0 then return end
+    run.loaded = true
+    run.status = "Loading"
+    task.spawn(function()
+        local ok, saved = store:read(player.UserId, run.count)
+        if sessions[player] ~= session then return end
+        if ok and saved then Records.apply(run, saved) end
+        if run.status == "Loading" then run.status = ok and "Online" or "Load failed" end
+        localBoard(lane)
+        sync(player, session)
+        -- Repair an interrupted leaderboard write when the record is loaded again.
+        if ok and saved then store:index(player.UserId, saved) end
+    end)
+end
+
+local function save(player, session)
+    local lane, run = session.lane, session:current()
+    local store = stores[lane]
+    if not store or player.UserId &lt;= 0 then return end
+    local record = Records.snapshot(run)
+    local id = player.UserId
+    run.ticket = (run.ticket or 0) + 1
+    local ticket = run.ticket
+    run.status = "Saving"
+    saving += 1
+    task.spawn(function()
+        local ok, saved, indexed = pcall(function() return store:save(id, run.count, record) end)
+        saving -= 1
+        if sessions[player] ~= session then return end
+        if ok and saved then Records.apply(run, saved) end
+        if run.ticket == ticket then
+            if not ok or not saved then
+                run.status = "Save failed"
+            else
+                run.status = indexed and "Saved" or "Board delayed"
+            end
+        end
+        localBoard(lane)
+        sync(player, session)
+    end)
+end
+
+local function place(player, session, character)
+    if not character or sessions[player] ~= session or character ~= player.Character then return end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local pad = lanes[session.lane][session:current().gate]
+    character:PivotTo(pad.CFrame + Vector3.new(0, 4, 0))
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
+end
+
+local function contact(lane, gate, hit)
+    if closing then return end
+    local character = hit.Parent
+    if not character then return end
+    local player = Players:GetPlayerFromCharacter(character)
+    local session = player and sessions[player]
+    if not session or player.Character ~= character then return end
+    local human = character:FindFirstChildOfClass("Humanoid")
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root or not human or human.Health &lt;= 0 then return end
+    local pad = lanes[lane][gate]
+    local offset = root.Position - pad.Position
+    if math.abs(offset.X) &gt; pad.Size.X/2 + 2 or math.abs(offset.Z) &gt; pad.Size.Z/2 + 2
+        or offset.Y &lt; 0 or offset.Y &gt; 8 then return end
+    local result, improved = session:touch(lane, gate, workspace:GetServerTimeNow())
+    if not result then return end
+    if result == "finish" then
+        local revision = session.revision
+        if improved then save(player, session) end
+        localBoard(lane)
+        task.delay(config.finishSeconds, function()
+            if sessions[player] == session and session:expire(revision) then
+                sync(player, session)
+                place(player, session, player.Character)
+            end
+        end)
+    end
+    sync(player, session)
+end
+
+lanes = World.build(config, Layout, contact)
+for lane = 1, #config.courses do
+    localBoard(lane)
+    if stores[lane] then
+        network:SetAttribute("Global" .. lane, "Loading leaderboard")
+        task.spawn(globalBoard, lane, stores[lane])
+    end
+end
 
 local function join(player)
-    if runs[player] then return end
-    runs[player] = Relay.new(total)
-    player.RespawnLocation = spawnPad
-    update(player, runs[player], "Jump to START")
-    local function spawnCharacter(character)
-        if character:WaitForChild("HumanoidRootPart", 8) then place(player, character) end
+    if sessions[player] then return end
+    local session = Session.new(Relay, config)
+    sessions[player] = session
+    for i, run in ipairs(session.runs) do
+        run.status = "Session only"
+        if config.saveRecords and not stores[i] then run.status = "Offline" end
     end
-    player.CharacterAdded:Connect(spawnCharacter)
-    if player.Character then task.spawn(spawnCharacter, player.Character) end
+    player.RespawnLocation = lanes[1][0]
+    load(player, session)
+    sync(player, session)
+    local function spawn(character)
+        if character:WaitForChild("HumanoidRootPart", 8) then place(player, session, character) end
+    end
+    player.CharacterAdded:Connect(spawn)
+    if player.Character then task.spawn(spawn, player.Character) end
 end
-Players.PlayerRemoving:Connect(function(player) runs[player] = nil end)
+
+action.OnServerEvent:Connect(function(player, kind, index)
+    local session = sessions[player]
+    if closing or not session or not session:action(kind, index, workspace:GetServerTimeNow()) then return end
+    player.RespawnLocation = lanes[session.lane][0]
+    load(player, session)
+    sync(player, session)
+    place(player, session, player.Character)
+end)
+Players.PlayerRemoving:Connect(function(player)
+    sessions[player] = nil
+    for lane = 1, #config.courses do localBoard(lane) end
+end)
 Players.PlayerAdded:Connect(join)
 for _, player in ipairs(Players:GetPlayers()) do join(player) end
+network.Parent = Shared
+
+game:BindToClose(function()
+    closing = true
+    local deadline = os.clock() + 20
+    while saving &gt; 0 and os.clock() &lt; deadline do task.wait(0.1) end
+end)
+
+-- One server loop catches falls even if no collision event fires.
+while not closing do
+    task.wait(0.15)
+    for player, session in pairs(sessions) do
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if root and root.Position.Y &lt; 38 then
+            if session:current().start and not session:current().time then session.falls += 1 end
+            place(player, session, character)
+            sync(player, session)
+        end
+    end
+end
 </ProtectedString></Properties></Item>
 </Item>
-<Item class="StarterPlayer" referent="RBXStarterPlayer"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBXStarterPlayerScripts"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBXTimer"><Properties><string name="Name">Timer</string><ProtectedString name="Source">local player = game:GetService("Players").LocalPlayer
+<Item class="StarterPlayer" referent="RBXStarterPlayer"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBXStarterPlayerScripts"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBXTimer"><Properties><string name="Name">Timer</string><ProtectedString name="Source">-- ScreenGui stays inside the default Roblox safe area. No device-specific inputs.
+local player = game:GetService("Players").LocalPlayer
+local network = game:GetService("ReplicatedStorage"):WaitForChild("ObbyRelay")
+local action = network:WaitForChild("Action")
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RelayClock", false
 gui.Parent = player:WaitForChild("PlayerGui")
-local panel = Instance.new("TextLabel")
-panel.Size, panel.Position = UDim2.fromOffset(286, 68), UDim2.new(0.5, -143, 0, 10)
-panel.BackgroundColor3 = Color3.fromRGB(24, 32, 59)
-panel.TextColor3 = Color3.fromRGB(60, 245, 201)
-panel.Font, panel.TextSize, panel.Parent = Enum.Font.GothamBold, 17, gui
-Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 14)
-while gui.Parent do
-    local message = player:GetAttribute("Message") or "Loading course"
-    local start, best = player:GetAttribute("Started"), player:GetAttribute("Best")
-    local clock = ""
-    if start and not player:GetAttribute("RelayFinished") then
-        clock = string.format("   %.2fs", math.max(0, workspace:GetServerTimeNow() - start))
-    end
-    local detail = best and string.format("Best %.2fs", best) or "SKYLINE   /   OBBY RELAY"
+local ink, slate = Color3.fromRGB(17, 24, 42), Color3.fromRGB(41, 53, 77)
+local white, soft = Color3.fromRGB(246, 250, 255), Color3.fromRGB(194, 207, 226)
+local mint, gold = Color3.fromRGB(58, 235, 201), Color3.fromRGB(255, 194, 101)
+
+local function box(parent, class, name, pos, size, color)
+    local obj = Instance.new(class)
+    obj.Name, obj.Position, obj.Size = name, pos, size
+    obj.BorderSizePixel, obj.BackgroundColor3 = 0, color
+    obj.Parent = parent
+    return obj
+end
+
+local function round(obj, radius)
+    Instance.new("UICorner", obj).CornerRadius = UDim.new(0, radius)
+    return obj
+end
+
+local function text(parent, name, title, pos, size, fontSize, color)
+    local label = box(parent, "TextLabel", name, pos, size, ink)
+    label.BackgroundTransparency = 1
+    label.Text, label.TextColor3, label.TextXAlignment = title, color, Enum.TextXAlignment.Left
+    label.Font, label.TextScaled = Enum.Font.GothamBold, true
+    local limit = Instance.new("UITextSizeConstraint")
+    limit.MaxTextSize, limit.MinTextSize, limit.Parent = fontSize, 9, label
+    return label
+end
+
+local function button(parent, name, title, pos, size)
+    local btn = round(box(parent, "TextButton", name, pos, size, slate), 10)
+    btn.Text, btn.TextColor3, btn.TextSize, btn.Font = title, white, 14, Enum.Font.GothamBold
+    return btn
+end
+
+local panel = round(box(gui, "Frame", "HUD", UDim2.new(0.5,0,0,6), UDim2.new(0.94,0,0,92), ink), 16)
+panel.AnchorPoint = Vector2.new(0.5,0)
+Instance.new("UISizeConstraint", panel).MaxSize = Vector2.new(400,92)
+local title = text(panel, "Title", "SKYLINE", UDim2.fromOffset(14,6), UDim2.new(1,-104,0,18), 13, mint)
+local clock = text(panel, "Time", "Jump to START", UDim2.fromOffset(14,24), UDim2.new(0.5,-8,0,31), 23, white)
+local pace = text(panel, "Pace", "", UDim2.new(0.5,4,0,27), UDim2.new(0.5,-92,0,25), 14, mint)
+local best = text(panel, "Best", "", UDim2.fromOffset(14,55), UDim2.new(1,-26,0,20), 13, soft)
+local rail = round(box(panel, "Frame", "Track", UDim2.fromOffset(14,79), UDim2.new(1,-28,0,5), slate), 5)
+local bar = round(box(rail, "Frame", "Progress", UDim2.fromScale(0,0), UDim2.fromScale(0,1), mint), 5)
+local menu = button(panel, "Menu", "Menu", UDim2.new(1,-82,0,10), UDim2.fromOffset(70,44))
+
+local drawer = round(box(gui, "ScrollingFrame", "Options", UDim2.new(0.5,0,0,104),
+    UDim2.new(0.94,0,1,-112), ink), 16)
+drawer.AnchorPoint, drawer.Visible = Vector2.new(0.5,0), false
+drawer.ScrollBarThickness, drawer.ScrollingDirection = 4, Enum.ScrollingDirection.Y
+local n = network:GetAttribute("Count")
+local height = 294 + n*50
+drawer.CanvasSize = UDim2.fromOffset(0,height)
+Instance.new("UISizeConstraint", drawer).MaxSize = Vector2.new(400,height)
+local function toggle()
+    drawer.Visible = not drawer.Visible
+    menu.Text = drawer.Visible and "Close" or "Menu"
+end
+menu.Activated:Connect(toggle)
+text(drawer, "Prompt", "Changing courses resets this run.", UDim2.fromOffset(14,7), UDim2.new(1,-28,0,24), 14, soft)
+local options = {}
+for i = 1, n do
+    local row = button(drawer, "Course" .. i, network:GetAttribute("Title" .. i),
+        UDim2.fromOffset(12,34+(i-1)*50), UDim2.new(1,-24,0,44))
+    options[i] = row
+    row.Activated:Connect(function()
+        if player:GetAttribute("RelayLane") ~= i then action:FireServer("course", i) end
+        toggle()
+    end)
+end
+local y = 34 + n*50
+local restart = button(drawer, "Restart", "Restart run", UDim2.fromOffset(12,y), UDim2.new(1,-24,0,44))
+restart.Activated:Connect(function() action:FireServer("restart") toggle() end)
+local boardMode = button(drawer, "BoardMode", "Server top 5", UDim2.fromOffset(12,y+54), UDim2.new(1,-24,0,44))
+local global = false
+boardMode.Activated:Connect(function() global = not global end)
+local board = text(drawer, "Rows", "", UDim2.fromOffset(17,y+106), UDim2.new(1,-34,0,108), 15, white)
+board.TextYAlignment = Enum.TextYAlignment.Top
+local status = text(drawer, "Status", "", UDim2.fromOffset(16,y+218), UDim2.new(1,-32,0,28), 13, soft)
+
+local function render()
+    local lane = player:GetAttribute("RelayLane") or 1
+    local tint = network:GetAttribute("Tint" .. lane) or mint
+    local gate = player:GetAttribute("Gate") or 0
+    local total = player:GetAttribute("RelayCount") or 1
+    local time = player:GetAttribute("RelayTime")
+    local start = player:GetAttribute("Started")
     local delta = player:GetAttribute("RelayDelta")
+    local pb = player:GetAttribute("Best")
+    local state = player:GetAttribute("RelayStatus") or "Session only"
+    title.TextColor3, bar.BackgroundColor3 = tint, tint
+    title.Text = string.upper(network:GetAttribute("Title" .. lane)) .. "   /   " ..
+        (time and "FINISH" or string.format("GATE  %02d / %02d", gate, total))
+    bar.Size = UDim2.fromScale(math.clamp(gate/total,0,1),1)
+    clock.Text = time and string.format("%.3f s",time) or
+        start and string.format("%.2f s", math.max(0, workspace:GetServerTimeNow()-start)) or "Jump to START"
+    pace.TextColor3 = delta and delta &gt; 0 and gold or mint
+    pace.Text = ""
     if delta then
-        local pace = "Even"
-        if math.abs(delta) &gt;= 0.005 then
-            pace = string.format("%.2fs %s", math.abs(delta), delta &lt; 0 and "ahead" or "behind")
-        end
-        detail ..= "  |  " .. pace
+        pace.Text = math.abs(delta) &lt; 0.005 and "Even" or
+            string.format("%.2fs %s", math.abs(delta), delta &lt; 0 and "ahead" or "behind")
     end
-    panel.Text = message .. clock .. "\n" .. detail
+    best.Text = (pb and string.format("Best %.3fs", pb) or "No best yet") ..
+        "  /  Falls " .. (player:GetAttribute("RelayFalls") or 0) .. "  /  " .. state
+    for i, row in ipairs(options) do
+        row.BackgroundColor3 = i == lane and tint or slate
+        row.TextColor3 = i == lane and ink or white
+        row.Text = network:GetAttribute("Title" .. i) .. (i == lane and "   (current)" or "")
+    end
+    local worldwide = network:GetAttribute("Global" .. lane)
+    local showGlobal = global and worldwide ~= nil
+    boardMode.Text = worldwide and (showGlobal and "Global top 5   /   Show server" or "Server top 5   /   Show global")
+        or "Server top 5"
+    boardMode.Interactable = worldwide ~= nil
+    board.Text = (showGlobal and worldwide or network:GetAttribute("Local" .. lane)) or "No finishes yet"
+    status.Text = "Session finishes  " .. (player:GetAttribute("RelayWins") or 0) .. "    /    " .. state
+end
+player.AttributeChanged:Connect(render)
+network.AttributeChanged:Connect(render)
+render()
+while gui.Parent do
+    local start = player:GetAttribute("Started")
+    if start and not player:GetAttribute("RelayTime") then
+        clock.Text = string.format("%.2f s", math.max(0, workspace:GetServerTimeNow()-start))
+    end
     task.wait(0.05)
 end
 </ProtectedString></Properties></Item>

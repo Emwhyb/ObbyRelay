@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="484" viewBox="0 0 1100 484">
+<rect width="100%" height="100%" rx="20" fill="#101827"/>
+<g font-family="Verdana,sans-serif" fill="#f1f5fa">
+<text x="32" y="34" font-size="16" letter-spacing="3">OBBYRELAY  /  COURSE MAPS</text>
+<text x="1054" y="34" text-anchor="end" font-size="15" fill="#afc3da">START &#8594; FINISH</text>
+<path d="M32 56H1068" stroke="#2a394f"/>
+<text x="32" y="114" font-size="24" font-weight="bold" fill="rgb(58,235,201)">Skyline</text>
+<text x="32" y="142" font-size="17" fill="#c2d1e5">10 gates</text>
+<polyline points="245,120 304.2307692307692,139.74358974358975 363.46153846153845,120 422.69230769230774,95.32051282051282 481.9230769230769,110.12820512820512 541.1538461538462,139.74358974358975 600.3846153846155,149.6153846153846 659.6153846153846,124.93589743589743 718.8461538461538,100.25641025641025 778.0769230769231,120" stroke="#839ab9" stroke-width="3" fill="none"/>
+<rect x="225.25641025641025" y="97.78846153846153" width="39.48717948717949" height="44.42307692307693" rx="4" fill="rgb(58,235,201)"/>
+<text x="245" y="125" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">1</text>
+<rect x="284.4871794871795" y="117.53205128205128" width="39.48717948717949" height="44.42307692307693" rx="4" fill="rgb(58,235,201)"/>
+<text x="304.2307692307692" y="144.74358974358975" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">2</text>
+<rect x="343.71794871794873" y="97.78846153846153" width="39.48717948717949" height="44.42307692307693" rx="4" fill="rgb(58,235,201)"/>
+<text x="363.46153846153845" y="125" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">3</text>
+<rect x="402.948717948718" y="73.10897435897435" width="39.48717948717949" height="44.42307692307693" rx="4" fill="rgb(58,235,201)"/>
+<text x="422.69230769230774" y="100.32051282051282" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">4</text>
+<rect x="462.1794871794872" y="87.91666666666666" width="39.48717948717949" height="44.42307692307693" rx="4" fill="rgb(58,235,201)"/>
+<text x="481.9230769230769" y="115.12820512820512" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">5</text>
+<rect x="521.4102564102565" y="117.53205128205128" width="39.48717948717949" height="44.42307692307693" rx="4" fill="rgb(58,235,201)"/>
+<text x="541.1538461538462" y="144.74358974358975" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">6</text>
+<rect x="580.6410256410257" y="127.40384615384615" width="39.48717948717949" height="44.42307692307693" rx="4" fill="rgb(58,235,201)"/>
+<text x="600.3846153846155" y="154.6153846153846" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">7</text>
+<rect x="639.8717948717949" y="102.72435897435896" width="39.48717948717949" height="44.42307692307693" rx="4" fill="rgb(58,235,201)"/>
+<text x="659.6153846153846" y="129.93589743589743" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">8</text>
+<rect x="699.1025641025641" y="78.04487179487178" width="39.48717948717949" height="44.42307692307693" rx="4" fill="rgb(58,235,201)"/>
+<text x="718.8461538461538" y="105.25641025641025" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">9</text>
+<rect x="758.3333333333334" y="97.78846153846153" width="39.48717948717949" height="44.42307692307693" rx="4" fill="#f7f9fc"/>
+<text x="778.0769230769231" y="125" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">10</text>
+<path d="M32 200H1068" stroke="#2a394f"/>
+<text x="32" y="258" font-size="24" font-weight="bold" fill="rgb(255,194,101)">Drift</text>
+<text x="32" y="286" font-size="17" fill="#c2d1e5">8 gates</text>
+<polyline points="245,264 299.2948717948718,254.12820512820514 353.5897435897436,244.25641025641025 407.88461538461536,254.12820512820514 462.1794871794872,273.87179487179486 516.474358974359,283.7435897435897 570.7692307692307,273.87179487179486 625.0641025641025,264" stroke="#839ab9" stroke-width="3" fill="none"/>
+<rect x="222.78846153846155" y="236.8525641025641" width="44.42307692307693" height="54.294871794871796" rx="4" fill="rgb(255,194,101)"/>
+<text x="245" y="269" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">1</text>
+<rect x="277.08333333333337" y="226.98076923076923" width="44.42307692307693" height="54.294871794871796" rx="4" fill="rgb(255,194,101)"/>
+<text x="299.2948717948718" y="259.12820512820514" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">2</text>
+<rect x="331.37820512820514" y="217.10897435897436" width="44.42307692307693" height="54.294871794871796" rx="4" fill="rgb(255,194,101)"/>
+<text x="353.5897435897436" y="249.25641025641025" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">3</text>
+<rect x="385.6730769230769" y="226.98076923076923" width="44.42307692307693" height="54.294871794871796" rx="4" fill="rgb(255,194,101)"/>
+<text x="407.88461538461536" y="259.12820512820514" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">4</text>
+<rect x="439.96794871794873" y="246.72435897435895" width="44.42307692307693" height="54.294871794871796" rx="4" fill="rgb(255,194,101)"/>
+<text x="462.1794871794872" y="278.87179487179486" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">5</text>
+<rect x="494.26282051282055" y="256.5961538461538" width="44.42307692307693" height="54.294871794871796" rx="4" fill="rgb(255,194,101)"/>
+<text x="516.474358974359" y="288.7435897435897" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">6</text>
+<rect x="548.5576923076923" y="246.72435897435895" width="44.42307692307693" height="54.294871794871796" rx="4" fill="rgb(255,194,101)"/>
+<text x="570.7692307692307" y="278.87179487179486" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">7</text>
+<rect x="602.8525641025641" y="236.8525641025641" width="44.42307692307693" height="54.294871794871796" rx="4" fill="#f7f9fc"/>
+<text x="625.0641025641025" y="269" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">8</text>
+<path d="M32 344H1068" stroke="#2a394f"/>
+<text x="32" y="402" font-size="24" font-weight="bold" fill="rgb(196,166,255)">Summit</text>
+<text x="32" y="430" font-size="17" fill="#c2d1e5">14 gates</text>
+<polyline points="245,408 304.2307692307692,422.8076923076923 363.46153846153845,437.61538461538464 422.69230769230774,417.87179487179486 481.9230769230769,393.1923076923077 541.1538461538462,378.38461538461536 600.3846153846155,398.12820512820514 659.6153846153846,422.8076923076923 718.8461538461538,437.61538461538464 778.0769230769231,417.87179487179486 837.3076923076924,393.1923076923077 896.5384615384615,383.3205128205128 955.7692307692308,408 1015,422.8076923076923" stroke="#839ab9" stroke-width="3" fill="none"/>
+<rect x="225.25641025641025" y="388.2564102564103" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="245" y="413" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">1</text>
+<rect x="284.4871794871795" y="403.0641025641026" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="304.2307692307692" y="427.8076923076923" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">2</text>
+<rect x="343.71794871794873" y="417.8717948717949" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="363.46153846153845" y="442.61538461538464" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">3</text>
+<rect x="402.948717948718" y="398.12820512820514" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="422.69230769230774" y="422.87179487179486" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">4</text>
+<rect x="462.1794871794872" y="373.44871794871796" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="481.9230769230769" y="398.1923076923077" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">5</text>
+<rect x="521.4102564102565" y="358.64102564102564" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="541.1538461538462" y="383.38461538461536" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">6</text>
+<rect x="580.6410256410257" y="378.3846153846154" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="600.3846153846155" y="403.12820512820514" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">7</text>
+<rect x="639.8717948717949" y="403.0641025641026" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="659.6153846153846" y="427.8076923076923" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">8</text>
+<rect x="699.1025641025641" y="417.8717948717949" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="718.8461538461538" y="442.61538461538464" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">9</text>
+<rect x="758.3333333333334" y="398.12820512820514" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="778.0769230769231" y="422.87179487179486" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">10</text>
+<rect x="817.5641025641027" y="373.44871794871796" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="837.3076923076924" y="398.1923076923077" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">11</text>
+<rect x="876.7948717948718" y="363.5769230769231" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="896.5384615384615" y="388.3205128205128" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">12</text>
+<rect x="936.0256410256411" y="388.2564102564103" width="39.48717948717949" height="39.48717948717949" rx="4" fill="rgb(196,166,255)"/>
+<text x="955.7692307692308" y="413" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">13</text>
+<rect x="995.2564102564103" y="403.0641025641026" width="39.48717948717949" height="39.48717948717949" rx="4" fill="#f7f9fc"/>
+<text x="1015" y="427.8076923076923" font-weight="bold" fill="#101827" text-anchor="middle" font-size="14">14</text>
+</g></svg>
