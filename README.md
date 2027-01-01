@@ -1,12 +1,12 @@
 # ObbyRelay
 
-Build a timed Roblox obstacle course in Luau. The **Skyline** place includes three courses, individual respawns, live comparisons against your fastest run, a mobile menu and a top-five board. It works without API access or third-party Roblox assets.
+Build a timed Roblox obstacle course in your browser and play it in Roblox Studio. The included Luau modules handle checkpoint order, respawns, split times and leaderboards. Start with three playable layouts or export your own. Cloud saving is off by default.
 
-**[Download the Studio place](https://github.com/Emwhyb/ObbyRelay/raw/refs/heads/main/Skyline.rbxlx)** · [Setup and customization](GUIDE.md) · [Report a playtest issue](https://github.com/Emwhyb/ObbyRelay/issues/new?title=Playtest&body=Course%20and%20gate%3A%20%0ADevice%3A%20%0ASteps%3A%20%0AExpected%3A%20%0AObserved%3A%20)
+**[Open Course Studio](https://emwhyb.github.io/ObbyRelay/CourseStudio.html)** · [Watch the 22-second demo](https://emwhyb.github.io/ObbyRelay/#demo) · [Download the Studio place](https://emwhyb.github.io/ObbyRelay/Skyline.rbxlx) · [Read the guide](GUIDE.md)
 
-> Beta. Automated tests exercise the Luau modules and simulated Roblox events. Real Studio physics, touch controls and cloud storage still need playtesting.
+![Studio playtest showing Skyline’s cyan arch, Drift’s gold platforms and Summit’s climbing route](Courses-preview.png)
 
-![Top-down maps of Skyline, Drift and Summit showing all numbered gates](Courses.svg)
+**[Beta 2](https://github.com/Emwhyb/ObbyRelay/releases/tag/v0.2.0-beta.2)** · A solo Studio check confirmed spawning and course switching. Full laps, two-player physics and phone controls still need playtesting. [Report a playtest issue](https://github.com/Emwhyb/ObbyRelay/issues/new?title=Playtest&body=Course%20and%20gate%3A%20%0ADevice%3A%20%0ASteps%3A%20%0AExpected%3A%20%0AObserved%3A%20)
 
 ## Play a first race
 
@@ -23,9 +23,19 @@ Build a timed Roblox obstacle course in Luau. The **Skyline** place includes thr
 
 ## Build a custom route in your browser
 
-Download [CourseStudio.html](https://github.com/Emwhyb/ObbyRelay/raw/refs/heads/main/CourseStudio.html) and open it in a browser. It runs offline. Pick a preset, select a numbered pad, change its height or side offset, then switch to Elevation to check the climb. Use **Save draft** to keep an editable JSON copy.
+[Open the online editor](https://emwhyb.github.io/ObbyRelay/CourseStudio.html) or download [CourseStudio.html](https://github.com/Emwhyb/ObbyRelay/raw/refs/heads/main/CourseStudio.html) and open it in a browser. It runs offline. Pick a preset, select a numbered pad, change its height or side offset, then switch to Elevation to check the climb. Use **Save draft** to keep an editable JSON copy.
 
 Use **Add course** for a preset or **Append draft** to combine saved layouts, up to three routes. **Make first** picks the starting course. Select a warning to focus the field that needs fixing. **Fit gate** can move a misplaced gate to the nearest position allowed by both neighbors. Choose **Download Studio place** to open the entire layout in Studio as a new local file. **Export Courses.luau** writes the full course list in order with cloud saving off. Back up your existing Courses module before replacing it. See the [editor guide](GUIDE.md#course-studio) for a walkthrough.
+
+## Help test a run
+
+Try Drift first. Reach the second gate, step off the edge and check whether you return to that gate with the clock still running. [Report what happened](https://github.com/Emwhyb/ObbyRelay/issues/new?title=Playtest&body=Course%20and%20gate%3A%20%0ADevice%3A%20%0ASteps%3A%20%0AExpected%3A%20%0AObserved%3A%20) with the gate, input method and expected result. Keep personal details and private place files out of public reports.
+
+<details><summary>Compare all three layouts from above</summary>
+
+![Numbered gates on the three bundled courses](Courses.svg)
+
+</details>
 
 ## Use just the checkpoint module
 

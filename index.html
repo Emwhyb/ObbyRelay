@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ObbyRelay · Build and race in Roblox Studio</title>
+<meta name="description" content="Design a Roblox obstacle course online and export a Studio place with checkpoints, race timing and leaderboards.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8f1;color:#102624;font:17px/1.55 'Segoe UI',sans-serif}main,header,footer{width:min(1120px,92%);margin:auto}
+header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header{border-bottom:1px solid #c7d4ca;padding:22px 0}header strong{font-size:23px;letter-spacing:-.8px;display:flex;align-items:center;gap:10px}
+a{color:#155e4a;font-weight:650;text-underline-offset:4px}a:hover{text-decoration-thickness:3px}a:focus-visible{outline:3px solid #ed653b;outline-offset:4px}
+nav{font-size:15px;gap:22px}section{margin:56px 0}h1,h2{line-height:1.04;letter-spacing:-.05em;margin:10px 0 20px}h1{font-size:clamp(42px,6.3vw,82px);max-width:800px}h2{font-size:clamp(31px,4vw,49px)}
+small{font:700 14px Consolas,monospace;letter-spacing:.08em;color:#16624d}p{max-width:680px;margin:10px 0 24px}
+.actions{display:flex;gap:12px;flex-wrap:wrap}.actions a{padding:13px 20px;border:1px solid #195e49;border-radius:10px;text-decoration:none}.actions a:first-child{background:#195e49;color:white}.actions a:hover{box-shadow:0 3px 0 #89cc99}
+img,video{width:100%;height:auto;display:block;border-radius:18px}figure{margin:34px 0 0}figcaption{font-size:14px;margin:9px 0;color:#415650}
+#demo{border-top:1px solid #c7d4ca;padding-top:50px;display:grid;grid-template-columns:1fr 1.5fr;gap:36px;align-items:center}video{background:#102624;aspect-ratio:1.6}
+aside{padding:32px;background:#e4efdc;border-radius:18px;margin:36px 0}aside p{margin-bottom:12px}footer{padding:22px 0 40px;font-size:15px}
+@media(max-width:710px){#demo{grid-template-columns:1fr;gap:22px}section{margin:38px 0}aside{padding:20px}.actions a{width:100%;text-align:center}nav{gap:14px}figure img{border-radius:8px}}
+</style></head><body>
+<header><strong><svg aria-hidden="true" width="36" height="36" viewBox="0 0 34 34"><rect width="34" height="34" rx="10" fill="#195e49"/><path fill="#d4f779" d="M5 22h8v5H5zm8-7h8v5h-8zm8-7h8v5h-8z"/></svg>ObbyRelay</strong><nav><a href="#demo">Demo</a><a href="https://github.com/Emwhyb/ObbyRelay/blob/main/GUIDE.md">Guide</a><a href="https://github.com/Emwhyb/ObbyRelay">GitHub ↗</a></nav></header>
+<main><section><small>ROBLOX STUDIO &nbsp; / &nbsp; BETA 2</small>
+<h1>Build a course.<br>Race your best time.</h1>
+<p>Move checkpoints in your browser, then download a Roblox Studio place with a timer, respawns and a leaderboard. No account is needed to edit. Save a draft before closing the tab.</p>
+<div class="actions"><a href="CourseStudio.html">Open Course Studio →</a><a href="Skyline.rbxlx" download>Download all three courses ↓</a></div>
+<figure><img src="Courses-preview.png" width="1500" height="464" alt="Roblox Studio screenshots of Skyline with 10 gates, Drift with 8 and Summit with 14"><figcaption>Solo Studio playtest · Start with Drift for wider landings or try Summit for a climb.</figcaption></figure></section>
+<section id="demo"><div><small>22-SECOND WALKTHROUGH</small><h2>From a draft to a race</h2><p>Add a second course, choose Summit and switch to Elevation. Change gate 2 to six studs high. Use <b>Fit gate</b> to correct the jump, then select <b>Download Studio place</b>.</p><p>Open the file in Studio and press <b>Play</b>. The map appears when the server starts.</p><a href="CourseStudio-demo.mp4" download>Download the silent demo</a></div>
+<video controls playsinline preload="metadata" aria-label="Silent Course Studio walkthrough with on-screen directions" src="CourseStudio-demo.mp4"></video></section>
+<aside><h2>Test a checkpoint</h2><p>On Drift, step off the second gate. You should land back on it with the timer still running. If something goes wrong, include the gate, controls and what happened. Leave personal information out of your report.</p><a href="https://github.com/Emwhyb/ObbyRelay/issues/new?title=Playtest&amp;body=Course%20and%20gate%3A%20%0ADevice%3A%20%0ASteps%3A%20%0AExpected%3A%20%0AObserved%3A%20">Report a playtest issue on GitHub ↗</a></aside>
+</main><footer>MIT license · Cloud saving off by default<a href="https://github.com/Emwhyb/ObbyRelay/releases/tag/v0.2.0-beta.2">Beta 2 release notes</a></footer></body></html>
