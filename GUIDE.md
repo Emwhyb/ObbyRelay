@@ -14,6 +14,16 @@ To install the full demo manually in an empty test place, create the following o
 
 The demo sets respawn locations and moves racers below Y = 38 back to their checkpoints. For an existing game that controls spawning, start with Relay alone and connect your own server touch handlers. The demo reserves the ObbyRelay name in Workspace and ReplicatedStorage. It also uses player attributes including Gate, Started, Best and Message.
 
+## Course Studio
+
+1. Open CourseStudio.html from the downloaded repository. All work stays in the current tab until you save or export. The editor makes no network requests.
+2. Pick a preset. Use the numbered buttons or click a pad. Left and right arrow keys work when a numbered button has focus. On narrow screens, scroll the map to reach the far end.
+3. Change side offset or height and leave the field to apply. **Insert after** duplicates that gate's offsets one stride farther along the course. The first pad always stays at the origin. Use **Undo** or **Redo** for up to 100 edits.
+4. Fix any route warnings. The diagram is a schematic with minimum pad sizes for readability. Use the numbers for exact dimensions. Choose an unused record ID before publishing a changed route.
+5. Save a JSON draft for later editing. Use **Open draft** to restore it. The editor accepts whole-stud values, short names made of basic Latin letters, digits, spaces, underscores or dashes, and RGB accents.
+6. Use **Preview and copy Luau** or **Export Courses.luau**. This produces a complete one-course module. Back up your existing Courses module, stop Play, then replace the text in ServerScriptService / Courses. To keep multiple routes, copy only the new entry into your existing courses array. The demo supports up to three entries.
+7. Press Play in Studio. Check every jump and make a second run to compare times.
+
 ## Design a course
 
 In Studio, stop Play and edit the Courses ModuleScript. In a checkout, edit [Courses.luau](Courses.luau) and run `npm run build`. Replace one entry in the courses list with this short training route.

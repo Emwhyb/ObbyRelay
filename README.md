@@ -21,6 +21,12 @@ Build a timed Roblox obstacle course in Luau. The **Skyline** place includes thr
 | Skyline | 10 | Follow the changing line through the city. |
 | Summit | 14 | Climb one stud per jump on narrower platforms. |
 
+## Build a custom route in your browser
+
+Download [CourseStudio.html](https://github.com/Emwhyb/ObbyRelay/raw/refs/heads/main/CourseStudio.html) and open it in a browser. It runs offline. Pick a preset, select a numbered pad, change its height or side offset, then switch to Elevation to check the climb. Use **Save draft** to keep an editable JSON copy.
+
+**Export Courses.luau** generates one course with cloud saving off. Back up your existing Courses module before replacing it. See the [editor guide](GUIDE.md#course-studio) for a walkthrough.
+
 ## Use just the checkpoint module
 
 Copy [Relay.luau](Relay.luau) into a ModuleScript named Relay beside a server Script. Keep one instance per player per course.
